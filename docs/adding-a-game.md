@@ -48,7 +48,9 @@ One instance is one match, from "Start" to the final ranking.
 - `sendTo(playerId, message)` sends to one person. Use it for anything that
   others must not see, such as the word in a drawing game: whatever is
   broadcast can be read in the browser's developer tools.
-- `finish(standings)` ends the match. Pass `[{ id, score }]`, best first. List
+- `finish(standings)` ends the match. Pass `[{ id, score }]`, best first,
+  higher is better. People who share a place, such as a team, get the same
+  score; the room turns places into points for the ranking of the evening. List
   everyone who played, also people whose connection is down at that moment.
 - `onInput` gets what the view sent, unchecked: validate every field.
 - `onPlayerConnected` is called when somebody joins late, or comes back after a
@@ -57,6 +59,10 @@ One instance is one match, from "Start" to the final ranking.
   constructor.
 - `onPlayerRemoved` is called when somebody left for good, 45 seconds after a
   lost connection.
+
+- `onScreenConnected(screenId)` is optional. A big screen, such as a projector,
+  joined while the match runs: send it the complete public state with `sendTo`,
+  never a secret. The id is not a player. `broadcast` reaches screens as well.
 
 There is no snapshot method: the game decides what to send and when. Send large
 things such as a map once, and only changes per step. Connections keep messages
@@ -83,7 +89,8 @@ export const view = {
 - `root` is an empty element that fills the window below a slim bar with the
   game's title, "Leave" and, for the host, "End match". Put your styles in a
   `<style>` inside it, or build them on the variables in `public/style.css`.
-- `me` is the player's id. `room.players` has everyone with `id`, `name`,
+- `me` is the player's id, or `null` on a big screen: then show the whole field,
+  no controls and no "you". `room.players` has everyone with `id`, `name`,
   `color` (an index for `colorOf` in `public/palette.js`), `bot` and `online`.
 - `send(input)` reaches `onInput`. `onMessage` gets every message of the game.
 - `destroy` must remove timers, animation frames and listeners on `window`.
@@ -91,3 +98,7 @@ export const view = {
 
 The app is in English. Games should work for about 20 people at once, with
 keyboard and touch.
+
+The look is modern: dark ground, glass panels, light and depth, built on the
+variables in `public/style.css`, in Albert Sans 400 and 600. The retro part is
+how a game plays.
