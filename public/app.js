@@ -73,7 +73,8 @@ const handlers = {
   teams({ teams }) { party.setTeams(teams); },
   react({ from, reaction }) { party.showReaction(from, reaction); },
   error({ code, message }) {
-    if (code === 'no-room' && tab.get('token')) message = 'That room is closed. Open a new one or enter another code.';
+    if (offline && code === 'no-room') message = 'This preview has no other rooms. Open a new one.';
+    else if (code === 'no-room' && tab.get('token')) message = 'That room is closed. Open a new one or enter another code.';
     if (!room || code === 'no-room' || code === 'full') { forgetSeat(); show('home'); $('enter-error').textContent = message; }
     else notice(message, 5000);
   },
@@ -114,14 +115,15 @@ for (let i = 1; i <= 8; i++) {
 
 $('nickname').value = device.get('name') ?? '';
 $('code').value = /^#[a-z]{4}$/i.test(location.hash) ? location.hash.slice(1).toUpperCase() : '';
-$('with-code').hidden = offline;
 if (offline) {
   $('nickname').value ||= 'Player 1';
+  $('intro').textContent += ' This preview runs on your device only: open a new room and play against bots.';
+}
+if (previewed) {
+  $('with-code').hidden = true;
   $('intro').textContent = 'This preview runs on your device only, so your opponents are bots.';
   $('create').textContent = 'Try it against bots';
   $('create').className = 'primary';
-}
-if (previewed) {
   $('title').textContent = document.documentElement.dataset.title;
   $('board').hidden = true;
   showCover($('shot'), previewed);
@@ -137,7 +139,7 @@ function enter(message) {
 
 $('enter').addEventListener('submit', (event) => {
   event.preventDefault();
-  if (offline) return enter({ t: 'create' });
+  if (previewed) return enter({ t: 'create' });
   const code = $('code').value.trim().toUpperCase();
   if (code.length !== 4) { $('enter-error').textContent = 'The room code has four letters.'; $('code').focus(); return; }
   enter({ t: 'join', code });
@@ -165,7 +167,8 @@ function drawLobby() {
   const bots = room.players.length - people.length;
   wantedBots = bots;
 
-  $('code-block').hidden = offline;
+  $('code-block').hidden = Boolean(previewed);
+  $('copy-link').hidden = offline; // nobody else could open it
   $('room-code').textContent = room.code;
   $('game-title').textContent = game.title;
   showCover($('game-cover'), game.id);
