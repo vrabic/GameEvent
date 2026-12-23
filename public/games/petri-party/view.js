@@ -41,7 +41,8 @@ const CSS = `
 .petri button { font: inherit; font-weight: 600; cursor: pointer; }
 .petri button:focus-visible { outline: 3px solid #f8d2b0; outline-offset: 3px; }
 .petri .sound { position: absolute; top: 14px; left: 14px; min-height: 44px; padding: 0 16px; border: 1px solid rgba(255,255,255,.4); border-radius: 14px; background: rgba(24,32,39,.84); color: #fff; }
-.petri .split { position: absolute; right: 20px; bottom: 28px; width: 104px; height: 104px; border: 0; border-radius: 50%; color: #151a1e; font-size: 20px; touch-action: none; display: none;
+/* The portal keeps its reactions button in the corner below this one. */
+.petri .split { position: absolute; right: 14px; bottom: 74px; width: 104px; height: 104px; border: 0; border-radius: 50%; color: #151a1e; font-size: 20px; touch-action: none; display: none;
   background: radial-gradient(circle at 35% 25%, #f8e4c9, #f18243 60%); box-shadow: 0 8px 0 #a9552a, 0 0 36px rgba(241,130,67,.55); }
 .petri .split:active { transform: translateY(6px); box-shadow: 0 2px 0 #a9552a, 0 0 36px rgba(241,130,67,.55); }
 .petri.touch .split { display: block; }
@@ -54,7 +55,7 @@ const CSS = `
   .petri .leaders li { padding: 2px 7px; gap: 6px; }
   .petri .time { left: 14px; transform: none; font-size: 26px; padding: 2px 14px 5px; }
   .petri .sound { top: 72px; }
-  .petri .note { top: 32%; }
+  .petri .note { top: 35%; }
 }
 @media (max-height: 500px) {
   .petri:not(.watching) .leaders { width: 168px; font-size: 13px; padding: 4px; }
@@ -66,7 +67,7 @@ const CSS = `
   .petri .note.count b { font-size: 40px; margin: 0; }
   .petri .size { padding: 4px 14px 6px; }
   .petri .size b { font-size: 26px; }
-  .petri .split { width: 88px; height: 88px; bottom: 22px; }
+  .petri .split { width: 84px; height: 84px; bottom: 70px; }
 }
 `;
 
