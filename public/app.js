@@ -100,6 +100,7 @@ $('nickname').value = device.get('name') ?? '';
 $('code').value = /^#[a-z]{4}$/i.test(location.hash) ? location.hash.slice(1).toUpperCase() : '';
 $('with-code').hidden = offline;
 if (offline) {
+  $('nickname').value ||= 'Player 1';
   $('intro').textContent = 'This preview runs on your device only, so your opponents are bots.';
   $('create').textContent = 'Try it against bots';
   $('create').className = 'primary';
