@@ -99,7 +99,7 @@ In Klammern stehen die Namen bei einem englischen DSM.
    cd /volume1/docker/gameevent
    docker compose pull --quiet
    docker compose up -d
-   docker image prune -f --filter "label=org.opencontainers.image.source=https://github.com/vrabic/gameevent"
+   docker image prune -f --filter "label=org.opencontainers.image.source=https://github.com/vrabic/GameEvent"
    ```
 
    Die letzte Zeile räumt nur alte Images dieses Portals weg, keine anderen.
@@ -172,7 +172,7 @@ brauchst: Ob es Volumes mitlöscht, ist nicht geprüft.
 Beim Start holt der Server Fragen von opentdb.com, je Schwierigkeit höchstens 50.
 So findest du heraus, warum das nicht klappt:
 
-1. Suche im Protokoll des Projekts nach `Open Trivia Database cannot be reached`. In
+1. Suche im Protokoll des Containers nach `Open Trivia Database cannot be reached`. In
    der Klammer dahinter steht der Grund. Kopiere nur diese Zeile, denn weiter oben
    steht der geheime Link für die Quizfragen.
 2. Teste als `root` im Projektordner die Verbindung aus dem Container:
