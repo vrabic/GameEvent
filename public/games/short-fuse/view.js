@@ -55,7 +55,7 @@ const HTML = `
   box-shadow: 0 6px 0 #a9552a, 0 0 30px rgb(241 130 67 / .45); opacity: .92; touch-action: none; }
 .sf .drop:active { translate: 0 4px; box-shadow: 0 2px 0 #a9552a; }
 .sf.touching .map { bottom: auto; top: 68px; }
-.sf.whole .map, .sf.whole .touch, .sf.whole .stats { display: none; }
+.sf.whole .map, .sf.whole .touch, .sf.whole .stats, .sf.whole .mute { display: none; }
 @media (max-width: 600px) { .sf .top { gap: 6px; font-size: 14px; } .sf .top > * { padding: 2px 9px; gap: 8px; } .sf .round { display: none; } .sf .stat { gap: 1px; } .sf .stat canvas { width: 17px; height: 17px; } }
 </style>
 <canvas class="scene"></canvas>
