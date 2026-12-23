@@ -1,4 +1,5 @@
 import { CometRun } from './comet-run/game.js';
+import { SnakeArenaGame } from './snake-arena/game.js';
 import { TeamQuiz } from './team-quiz/game.js';
 import { PetriParty } from './petri-party/game.js';
 import { ShortFuse } from './short-fuse/game.js';
@@ -12,6 +13,7 @@ import { InkHunch } from './ink-hunch/game.js';
 // What a game has to provide is described in docs/adding-a-game.md.
 export const games = new Map([
   CometRun,
+  SnakeArenaGame,
   TeamQuiz,
   PetriParty,
   ShortFuse,
