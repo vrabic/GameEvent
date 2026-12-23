@@ -77,14 +77,16 @@ nicht zu opentdb.com. Das Quiz nimmt dann eigene und eingebaute Fragen.
 
 Jede Änderung auf `main` ergibt ein neues Image. Eine Aufgabe in DSM holt es jede
 Nacht ab. Sie startet den Container nur neu, wenn es wirklich eine neue Version gibt.
-Ein Neustart beendet alle Räume und löscht ihre Ranglisten, darum läuft sie um 5 Uhr.
+Ein Neustart beendet alle Räume und löscht ihre Ranglisten, darum läuft sie um 4 Uhr nachts.
+In Klammern stehen die Namen bei einem englischen DSM.
 
-1. Öffne **Systemsteuerung > Aufgabenplaner**. Lass vorhandene Aufgaben, wie sie sind.
-2. Wähle **Erstellen > Geplante Aufgabe > Benutzerdefiniertes Skript**.
-3. **Allgemein:** Name `GameEvent aktualisieren`, Benutzer `root`. Docker braucht
+1. Öffne **Systemsteuerung > Aufgabenplaner** (Control Panel > Task Scheduler). Lass vorhandene Aufgaben, wie sie sind.
+2. Wähle **Erstellen > Geplante Aufgabe > Benutzerdefiniertes Skript**
+   (Create > Scheduled Task > User-defined script).
+3. **Allgemein** (General): Name `gameevent-update`, Benutzer `root`. Docker braucht
    diese Rechte.
-4. **Zeitplan:** täglich, 05:00 Uhr, keine Wiederholung am selben Tag.
-5. **Aufgabeneinstellungen:** Füge dieses Skript ein. Liegt der Ordner nicht auf
+4. **Zeitplan** (Schedule): täglich, 04:00 Uhr, keine Wiederholung am selben Tag.
+5. **Aufgabeneinstellungen** (Task Settings): Füge dieses Skript ein. Liegt der Ordner nicht auf
    `volume1`, passe die Zeile mit `cd` an. Den genauen Pfad zeigt die File Station
    in den Eigenschaften des Ordners `gameevent`.
 
@@ -98,8 +100,8 @@ Ein Neustart beendet alle Räume und löscht ihre Ranglisten, darum läuft sie u
    ```
 
    Die letzte Zeile räumt nur alte Images dieses Portals weg, keine anderen.
-6. Speichere die Aufgabe, markiere sie und wähle einmal **Ausführen**. Unter
-   **Aktion > Ergebnis anzeigen** muss der Status normal (0) sein. Danach öffnet sich
+6. Speichere die Aufgabe, markiere sie und wähle einmal **Ausführen** (Run). Unter
+   **Aktion > Ergebnis anzeigen** (Action > View Result) muss der Status normal (0) sein. Danach öffnet sich
    das Portal wie vorher.
 
 **Sofort aktualisieren:** Markiere die Aufgabe und wähle **Ausführen**. Tu das nicht,
