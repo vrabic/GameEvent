@@ -31,7 +31,7 @@ export class MyGame {
 
   stepMs = 50;                    // step() is called at this rate, per game
 
-  constructor({ players, options, broadcast, sendTo, finish }) {}
+  constructor({ players, isHost, options, broadcast, sendTo, finish }) {}
   step() {}
   onInput(playerId, input) {}
   onPlayerConnected(playerId) {}
@@ -44,6 +44,8 @@ One instance is one match, from "Start" to the final ranking.
 - `players()` returns who is present right now, as `{ id, name, color, bot }`.
   Call it at the start of each round, so late joiners get in. `bot` seats have
   no person behind them; they are only listed if `static bots` is true.
+- `isHost(playerId)` tells whether this player leads the room right now. The view
+  finds the same in `room.host`.
 - `broadcast(message)` sends an object to everyone in the room.
 - `sendTo(playerId, message)` sends to one person. Use it for anything that
   others must not see, such as the word in a drawing game: whatever is
@@ -61,8 +63,9 @@ One instance is one match, from "Start" to the final ranking.
   lost connection.
 
 - `onScreenConnected(screenId)` is optional. A big screen, such as a projector,
-  joined while the match runs: send it the complete public state with `sendTo`,
+  is open at the start or joins while the match runs: send it the complete public state with `sendTo`,
   never a secret. The id is not a player. `broadcast` reaches screens as well.
+  Without this method the big screen shows the players and the ranking instead.
 
 There is no snapshot method: the game decides what to send and when. Send large
 things such as a map once, and only changes per step. Connections keep messages

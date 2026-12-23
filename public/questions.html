@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Your quiz questions</title>
+<link rel="stylesheet" href="./games/team-quiz/style.css">
+<style>html, body { height: 100%; margin: 0; background: #0f1317; color-scheme: dark; } [hidden] { display: none !important; }</style>
+</head>
+<body>
+<main class="tq">
+  <div class="tq-form">
+    <div><div class="tq-title"><h1>Your quiz questions</h1></div></div>
+    <p>Hand in as many as you like before the quiz. Nobody sees them until they come up in a game.</p>
+    <p id="total" role="status"></p>
+    <form class="tq-panel">
+      <label>Question <textarea name="q" rows="3" maxlength="160" required></textarea></label>
+      <label class="right">Right answer <input name="right" maxlength="60" autocomplete="off" required></label>
+      <div class="tq-pair">
+        <label>Wrong answer 1 <input name="wrong" maxlength="60" autocomplete="off" required></label>
+        <label>Wrong answer 2 <input name="wrong" maxlength="60" autocomplete="off" required></label>
+        <label>Wrong answer 3 <input name="wrong" maxlength="60" autocomplete="off" required></label>
+        <label>Topic (optional) <input name="cat" maxlength="40" autocomplete="off"></label>
+        <label>How hard is it?
+          <select name="level"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select>
+        </label>
+        <label>Your nickname (optional) <input name="by" maxlength="16" autocomplete="nickname"></label>
+      </div>
+      <p>If you enter a nickname, it is shown with the question.</p>
+      <button class="tq-button main">Hand in this question</button>
+      <p id="answer" role="status"></p>
+    </form>
+    <section id="mine" hidden>
+      <p><b>Handed in on this device</b></p>
+      <ul class="tq-mine"></ul>
+    </section>
+  </div>
+</main>
+<script type="module" src="./questions.js"></script>
+</body>
+</html>

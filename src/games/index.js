@@ -1,5 +1,11 @@
 import { CometRun } from './comet-run/game.js';
 import { SnakeArenaGame } from './snake-arena/game.js';
+import { TeamQuiz } from './team-quiz/game.js';
+import { PetriParty } from './petri-party/game.js';
+import { ShortFuse } from './short-fuse/game.js';
+import { TankYard } from './tank-yard/game.js';
+import { RallySquare } from './rally-square/game.js';
+import { DeskDerby } from './desk-derby/game.js';
 import { RubbleRumble } from './rubble-rumble/game.js';
 
 // Every game the portal offers, one line each, in the order shown to the host.
@@ -7,5 +13,11 @@ import { RubbleRumble } from './rubble-rumble/game.js';
 export const games = new Map([
   CometRun,
   SnakeArenaGame,
+  TeamQuiz,
+  PetriParty,
+  ShortFuse,
+  TankYard,
+  RallySquare,
+  DeskDerby,
   RubbleRumble,
 ].map((game) => [game.id, game]));

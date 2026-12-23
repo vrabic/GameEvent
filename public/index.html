@@ -6,6 +6,7 @@
 <title>Game night</title>
 <meta name="theme-color" content="#0f1317">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./party/party.css">
 </head>
 <body>
 <p id="notice" role="status" hidden></p>
@@ -41,6 +42,7 @@
       <h2>Room code</h2>
       <p id="room-code"></p>
       <button id="copy-link" type="button">Copy invite link</button>
+      <a id="big-screen" target="_blank" rel="noopener">Open the big screen</a>
     </div>
     <div>
       <label for="game">Game</label>
@@ -67,8 +69,13 @@
       <ol id="ranking"></ol>
       <p id="scoring"></p>
     </div>
+    <div id="team-choice" hidden></div>
+    <div id="evening" hidden></div>
+    <div id="team-rankings" hidden></div>
     <h1 id="headcount"></h1>
-    <ul id="players"></ul>
+    <div id="wall"></div>
+    <details id="contests" hidden><summary>Set up team rankings</summary></details>
+    <details id="avatar"><summary>Change your avatar</summary></details>
     <button id="leave-lobby" class="quiet" type="button">Leave the room</button>
   </section>
 </main>

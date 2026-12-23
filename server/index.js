@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { RoomRegistry } from '../src/platform/registry.js';
 import { Session } from '../src/platform/session.js';
+import { openQuestions } from './questions.js';
 
 const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
 const TYPES = {
@@ -18,10 +19,12 @@ const TYPES = {
 };
 const HEARTBEAT_MS = 20_000; // also keeps reverse proxies from closing quiet connections
 
-export function startServer({ port = 3000, host } = {}) {
+export async function startServer({ port = 3000, host, questions } = {}) {
   const registry = new RoomRegistry();
+  const quiz = await openQuestions(questions);
 
   const http = createServer(async (request, response) => {
+    if (request.url.startsWith('/api/questions')) return quiz.handle(request, response);
     if (request.method !== 'GET' && request.method !== 'HEAD') return response.writeHead(405).end();
     let path;
     try {
@@ -71,20 +74,25 @@ export function startServer({ port = 3000, host } = {}) {
     }
   }, HEARTBEAT_MS);
 
-  const close = () => new Promise((resolve) => {
+  const close = async () => {
     clearInterval(heartbeat);
     for (const socket of sockets.clients) socket.terminate();
     for (const room of [...registry.rooms.values()]) room.close();
-    http.close(resolve);
-  });
+    await new Promise((resolve) => { http.close(resolve); });
+    await quiz.close();
+  };
 
   return new Promise((resolve) => {
-    http.listen(port, host, () => resolve({ port: http.address().port, registry, close }));
+    http.listen(port, host, () => resolve({ port: http.address().port, registry, quizKey: quiz.key, close }));
   });
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const { port, close } = await startServer({ port: Number(process.env.PORT ?? 3000) });
+  const { port, quizKey, close } = await startServer({
+    port: Number(process.env.PORT ?? 3000),
+    questions: { dir: process.env.DATA_DIR ?? 'data', key: process.env.QUIZ_KEY, trivia: process.env.TRIVIA !== 'off' },
+  });
   console.log(`Game portal is running on http://localhost:${port}`);
+  console.log(`Quiz questions can be handed in at http://localhost:${port}/questions.html#${quizKey}`);
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => close().then(() => process.exit(0)));
 }
