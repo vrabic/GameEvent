@@ -66,9 +66,10 @@ Lege einen Raum an. Erscheint die Lobby mit einem Raumcode, funktioniert alles.
 
 ## 4. Link für die Quizfragen
 
-Öffne **Container Manager > Projekt > gameevent > Protokoll**. Beim Start steht dort
-ein Link mit `/questions.html#` und einem Schlüssel. Wer ihn hat, kann Fragen
-eintragen. Schick ihn also nur an die Leute, die mitspielen.
+Öffne **Container Manager > Container**, dann den Container des Projekts `gameevent`
+und dort den Reiter **Protokoll**. Unter **Projekt** gibt es diesen Reiter nicht. Ganz
+am Anfang steht ein Link mit `/questions.html#` und einem Schlüssel. Wer ihn hat, kann
+Fragen eintragen. Schick ihn also nur an die Leute, die mitspielen.
 
 Steht im Protokoll `Open Trivia Database cannot be reached`, kommt die Synology
 nicht zu opentdb.com. Das Quiz nimmt dann eigene und eingebaute Fragen.
