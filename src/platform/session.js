@@ -46,6 +46,7 @@ export class Session {
       case 'input': return this.#room.game?.onInput(this.#player.id, message);
       case 'leave': return this.#leave();
       case 'start': return isHost && this.#room.start();
+      case 'stop': return isHost && this.#room.stop();
       case 'pick': return isHost && this.#room.pickGame(message.game);
       case 'bots': return isHost && this.#room.setBots(message.count);
       case 'options': return isHost && this.#room.setOptions(message.options);
