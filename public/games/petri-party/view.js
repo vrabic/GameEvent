@@ -6,6 +6,7 @@ const SEND_EVERY_MS = 60;
 const SPORE_RADIUS = 62;
 const HIDING_RADIUS = 85; // cells smaller than this pass underneath spores
 const RESPAWN_S = 3;
+const BOARD_SPACE = 328; // kept free for the ranking on a big screen
 const MIN_SPLIT_MASS = 30;
 const KEYS = {
   ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
@@ -54,6 +55,18 @@ const CSS = `
   .petri .time { left: 14px; transform: none; font-size: 26px; padding: 2px 14px 5px; }
   .petri .sound { top: 72px; }
   .petri .note { top: 32%; }
+}
+@media (max-height: 500px) {
+  .petri:not(.watching) .board { width: 168px; font-size: 13px; padding: 4px; }
+  .petri:not(.watching) .board li { padding: 1px 8px; }
+  .petri:not(.watching) .board li:nth-child(n+4):not(.me) { display: none; }
+  .petri .time { font-size: 24px; }
+  .petri .note { top: auto; bottom: 14px; transform: translateX(-50%); padding: 8px 18px; font-size: 15px; max-width: 46%; }
+  .petri .note b { font-size: 22px; }
+  .petri .note.count b { font-size: 40px; margin: 0; }
+  .petri .size { padding: 4px 14px 6px; }
+  .petri .size b { font-size: 26px; }
+  .petri .split { width: 88px; height: 88px; bottom: 22px; }
 }
 `;
 
@@ -469,13 +482,13 @@ function createView({ root, me, room, send }) {
     // The same area is visible on every screen shape, so nobody sees more.
     const aspect = Math.max(1 / 2.6, Math.min(2.6, width / height || 1));
     scale = watching
-      ? Math.min(width, height) / (2 * (radius + 60))
+      ? Math.min(width - BOARD_SPACE, height) / (2 * (radius + 60))
       : Math.max(width / Math.sqrt(aspect), height * Math.sqrt(aspect)) / (2 * camera.view);
     const density = canvas.width / (width || 1);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const zoom = scale * density;
-    ctx.setTransform(zoom, 0, 0, zoom, canvas.width / 2 - camera.x * zoom, canvas.height / 2 - camera.y * zoom);
+    ctx.setTransform(zoom, 0, 0, zoom, ((watching ? width - BOARD_SPACE : width) / 2) * density - camera.x * zoom, canvas.height / 2 - camera.y * zoom);
 
     drawDish();
     drawFood();
@@ -483,7 +496,8 @@ function createView({ root, me, room, send }) {
     for (const cell of cells) if (cell.r < HIDING_RADIUS) drawCell(cell, time);
     for (const spore of spores) drawSpore(spore, time);
     for (const cell of cells) if (cell.r >= HIDING_RADIUS) drawCell(cell, time);
-    for (const cell of cells) drawName(cell);
+    const biggest = new Map(cells.map((cell) => [cell.owner, cell])); // sorted by size, so the last one stays
+    for (const cell of cells) drawName(cell, biggest.get(cell.owner) === cell);
     drawPopups(now);
     if (!watching) drawMap(density);
   }
@@ -601,17 +615,17 @@ function createView({ root, me, room, send }) {
     ctx.fillText(text, x, y);
   }
 
-  // Inside the cell if it fits, otherwise below it.
-  function drawName(cell) {
+  // Inside the cell if it fits, otherwise below the player's biggest one.
+  function drawName(cell, isBiggest) {
     const { x, y, r } = cell;
-    if (r * scale < 8 || !inSight(cell, r)) return;
+    if (!inSight(cell, r)) return;
     const name = nameOf(cell.owner);
     ctx.font = `600 100px ${font}`;
     const perPixel = (ctx.measureText(name).width || 1) / 100;
     const smallest = 13 / scale;
     const fitting = Math.min(r * 0.42, (r * 1.6) / perPixel);
     if (fitting >= smallest) label(name, x, y, fitting);
-    else label(name, x, y + r + smallest, smallest);
+    else if (isBiggest) label(name, x, y + r + smallest, smallest);
   }
 
   function drawPopups(now) {
