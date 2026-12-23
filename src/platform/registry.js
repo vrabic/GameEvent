@@ -11,6 +11,7 @@ export class RoomRegistry {
   }
 
   create() {
+    if (this.rooms.size >= MAX_ROOMS) [...this.rooms.values()].find((room) => room.waiting)?.close();
     if (this.rooms.size >= MAX_ROOMS) throw new RoomError('busy', 'Too many rooms are open right now. Try again later.');
     let code;
     do {
