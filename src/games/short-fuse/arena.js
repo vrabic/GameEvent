@@ -5,6 +5,7 @@ import {
 } from '../../../public/games/short-fuse/rules.js';
 import { createMap, randomFrom, sizeFor, spawnTiles, toUnits } from './map.js';
 
+const ADOPT_LIMIT = 0.75 * UNIT;
 const DROP_CHANCE = 0.38;
 const DROPS = 'bbbbffffssskkh'; // one letter per ticket
 
@@ -45,15 +46,33 @@ export class Arena {
     this.checkEnd();
   }
 
-  /** Either { move: ['up', 'left'] }, the newest key first and empty to stop, or { bomb: [x, y] }. */
+  /**
+   * Either { move: ['up', 'left'], at: [x, y] }, the newest key first and empty to stop, or { bomb: [x, y] }.
+   * Both positions are where the browser shows the player, which is slightly ahead of the server.
+   */
   input(id, message) {
     const player = this.players.get(id);
     if (!player || !message) return;
     if (Array.isArray(message.move)) {
+      if (Array.isArray(message.at)) this.adopt(player, ...message.at.slice(0, 2));
       player.wanted = message.move.filter((d) => DIR_NAMES.includes(d)).slice(0, 2);
     } else if (Array.isArray(message.bomb)) {
       this.placeBomb(player, ...message.bomb.slice(0, 2));
     }
+  }
+
+  /**
+   * Messages take varying time, so a turn may arrive a tick or two late, past the opening. Taking over
+   * the browser's position keeps both on the same path. Only nearby, reachable spots are accepted.
+   */
+  adopt(p, x, y) {
+    if (this.phase !== 'playing' || !p.alive || !Number.isInteger(x) || !Number.isInteger(y)) return;
+    if ((x % UNIT && y % UNIT) || Math.abs(x - p.x) + Math.abs(y - p.y) > ADOPT_LIMIT) return;
+    const blocked = this.blockedFor(p);
+    for (const tileX of new Set([Math.floor(x / UNIT), Math.ceil(x / UNIT)])) {
+      for (const tileY of new Set([Math.floor(y / UNIT), Math.ceil(y / UNIT)])) if (blocked(tileX, tileY)) return;
+    }
+    Object.assign(p, { x, y });
   }
 
   // --- round -------------------------------------------------------------------------------

@@ -78,9 +78,7 @@ export class ShortFuse {
   }
 
   #standings() {
-    const present = new Set(this.players().map((p) => p.id));
     return [...this.scores]
-      .filter(([id]) => present.has(id))
       .map(([id, score]) => ({ id, score }))
       .sort((a, b) => b.score - a.score);
   }
@@ -91,6 +89,11 @@ export class ShortFuse {
 
   onPlayerConnected(playerId) {
     this.sendTo(playerId, this.#sync());
+  }
+
+  /** The big screen shows the whole arena. Nothing in it is secret. */
+  onScreenConnected(screenId) {
+    this.sendTo(screenId, this.#sync());
   }
 
   onPlayerRemoved(playerId) {

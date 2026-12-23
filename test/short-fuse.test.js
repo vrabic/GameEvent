@@ -88,6 +88,16 @@ test('a claimed bomb tile is only accepted next to the player', () => {
   assert.ok(game.bombAt(9, 9));
 });
 
+test('the position from the browser is taken over only if it is near and free', () => {
+  const game = arena();
+  const p = game.players.get('p0');
+  const claim = (x, y) => { put(game, 'p0', 5, 5); game.input('p0', { move: [], at: [x, y] }); return [p.x, p.y]; };
+  assert.deepEqual(claim(5440, 5000), [5440, 5000]);
+  for (const [x, y] of [[7000, 5000], [5300, 5300], [5000.5, 5000], ['5', null], [NaN, 5000]]) assert.deepEqual(claim(x, y), [5000, 5000]);
+  game.grid[game.index(6, 5)] = CRATE;
+  assert.deepEqual(claim(5440, 5000), [5000, 5000]);
+});
+
 test('a blast stops at pillars and breaks only the first crate', () => {
   const game = arena();
   put(game, 'p0', 5, 5);

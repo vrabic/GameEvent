@@ -1,12 +1,12 @@
 import {
-  COLLAPSE_START, COUNTDOWN, DIR_NAMES, FLAG, FLAME, POWERUPS, TICK_RATE, UNIT,
+  COLLAPSE_START, COUNTDOWN, DIR_NAMES, FLAG, FLAME, FUSE, POWERUPS, TICK_RATE, UNIT,
   isSolid, moveAny, overlaps, ringOf, speedOf, tileOf,
 } from './rules.js';
-import { drawIcon, drawKeg, drawPlayer, drawTiles, mix } from './sprites.js';
+import { DARK, SPRITE_HEIGHT, drawIcon, drawLook, drawTiles } from './sprites.js';
 import { createSound } from './sound.js';
 import { colorOf } from '../../palette.js';
 
-const TILE = 16;
+const BAR = 66; // room for the display at the top, in CSS pixels
 const TICK_MS = 1000 / TICK_RATE;
 const DELAY = 2; // others are shown this many ticks late, so that they move smoothly
 const KEYS = {
@@ -16,60 +16,60 @@ const KEYS = {
 
 const HTML = `
 <style>
-.sf { position: absolute; inset: 0; overflow: hidden; background: #17131f; color: #fff6e0; user-select: none; -webkit-user-select: none;
-  touch-action: none; font: bold 15px/1.3 ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; }
-.sf canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
-.sf .names { image-rendering: auto; pointer-events: none; }
-.sf .box { background: #17131f; border: 3px solid #fff6e0; box-shadow: 0 0 0 3px #17131f; }
-.sf .top { position: absolute; top: max(9px, env(safe-area-inset-top)); left: 9px; right: 9px; display: flex; gap: 12px; align-items: flex-start; pointer-events: none; }
-.sf .top > * { padding: 4px 10px; min-height: 36px; display: flex; align-items: center; gap: 12px; white-space: nowrap; }
-.sf .grow { flex: 1; visibility: hidden; padding: 0; }
-.sf .stat { display: flex; align-items: center; gap: 5px; }
-.sf .stat canvas { position: static; width: 24px; height: 24px; }
+.sf { position: absolute; inset: 0; overflow: hidden; background: #0f1317; color: #fff; user-select: none; -webkit-user-select: none;
+  touch-action: none; font: 600 16px/1.3 "Albert Sans", Archivo, Arial, sans-serif; font-variant-numeric: tabular-nums; }
+.sf .scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sf .glass { background: linear-gradient(135deg, rgb(51 57 66 / .93), rgb(21 26 30 / .88)); border: 1px solid rgb(255 255 255 / .24);
+  border-radius: 14px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), 0 4px 0 #0b3a4b, 0 10px 24px rgb(0 0 0 / .35); }
+.sf .top { position: absolute; top: 10px; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); display: flex; gap: 10px; pointer-events: none; }
+.sf .top > * { padding: 4px 14px; min-height: 44px; display: flex; align-items: center; gap: 14px; white-space: nowrap; }
+.sf .left-count { color: #f8d2b0; }
+.sf .stat { display: flex; align-items: center; gap: 4px; }
+.sf .stat canvas { width: 24px; height: 24px; }
 .sf .stat.off { opacity: .3; }
-.sf .alarm { color: #ffd23f; }
-.sf button { font: inherit; color: inherit; cursor: pointer; pointer-events: auto; border-radius: 0; }
-.sf button:focus-visible { outline: 3px solid #ffd23f; }
-.sf .feed { position: absolute; left: 12px; top: 64px; display: grid; gap: 4px; pointer-events: none; font-size: 14px; text-shadow: 2px 2px 0 #17131f; }
-.sf .feed b { font-weight: inherit; }
-.sf .map { position: absolute; inset: auto 12px 12px auto; width: auto; height: auto; pointer-events: none; }
-.sf .big { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: clamp(30px, 7vw, 64px); line-height: 1.1; pointer-events: none;
-  color: #ffd23f; text-shadow: 3px 3px 0 #17131f, -3px 3px 0 #17131f, 3px -3px 0 #17131f, -3px -3px 0 #17131f; }
-.sf .big small { display: block; font-size: clamp(15px, 2.4vw, 20px); color: #fff6e0; margin-top: 8px; }
-.sf .result { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(480px, calc(100% - 32px)); max-height: calc(100% - 32px);
-  overflow: auto; padding: 16px 20px; touch-action: pan-y; }
-.sf .result h2 { margin: 0 0 10px; font: inherit; font-size: 24px; color: #ffd23f; overflow-wrap: anywhere; }
+.sf .mute { margin-left: auto; color: #fff; font: inherit; pointer-events: auto; }
+.sf .feed { position: absolute; left: 14px; top: 70px; display: grid; gap: 3px; pointer-events: none; font-size: 15px; text-shadow: 0 0 4px #0f1317, 0 1px 3px #0f1317; }
+.sf .feed b { font-weight: 600; }
+.sf .map { position: absolute; right: 14px; bottom: 18px; pointer-events: none; image-rendering: pixelated; border-radius: 6px; padding: 0; }
+.sf .big { position: absolute; left: 0; right: 0; top: 22%; padding: 0 16px; text-align: center; font-size: clamp(44px, 9vw, 96px); line-height: 1; pointer-events: none;
+  text-shadow: 0 1px 0 #f8d2b0, 0 2px 0 #f18243, 0 3px 0 #d9753c, 0 4px 0 #a9552a, 0 10px 30px rgb(0 0 0 / .7), 0 0 40px rgb(241 130 67 / .6); }
+.sf .big small { display: block; margin-top: 14px; font-size: clamp(16px, 2.2vw, 22px); line-height: 1.3; text-shadow: 0 0 6px #0f1317, 0 0 6px #0f1317, 0 0 12px #0f1317; }
+.sf .result { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 28px)); max-height: calc(100% - 28px);
+  overflow: auto; padding: 20px 24px; border-radius: 22px; touch-action: pan-y; }
+.sf .result h2 { width: fit-content; margin: 0 0 14px; padding: 0 14px 8px 0; border-bottom: 2px solid #f18243; font-size: 26px; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
 .sf table { width: 100%; border-collapse: collapse; }
-.sf th, .sf td { padding: 2px 4px; text-align: right; font: inherit; }
-.sf th { color: #a9a3c9; }
+.sf th, .sf td { padding: 3px 6px; text-align: right; font-weight: 600; }
+.sf th { color: #c5cacb; font-weight: 400; }
 .sf th:nth-child(2), .sf td:nth-child(2) { text-align: left; width: 60%; overflow-wrap: anywhere; }
-.sf tr.me td { background: #3a3348; }
+.sf tr.me td { background: rgb(241 130 67 / .28); }
 .sf .touch { display: none; }
 .sf.touching .touch { display: block; }
-.sf .pad { position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); width: 156px; height: 156px; opacity: .8; }
-.sf .pad i { position: absolute; width: 52px; height: 52px; background: #17131f; border: 3px solid #fff6e0; }
-.sf .pad i.on { background: #ffd23f; }
-.sf .pad .up { left: 52px; top: 0; } .sf .pad .left { left: 0; top: 52px; } .sf .pad .right { right: 0; top: 52px; } .sf .pad .down { left: 52px; bottom: 0; }
-.sf .drop { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(36px, env(safe-area-inset-bottom)); width: 104px; height: 104px;
-  background: #d8322b; border: 3px solid #fff6e0; opacity: .85; }
-.sf .drop:active { background: #ffd23f; }
-.sf.touching .map { inset: 64px 12px auto auto; }
-.sf [hidden] { display: none; }
-@media (max-width: 560px) { .sf .top { gap: 8px; font-size: 14px; } .sf .top > * { padding: 2px 6px; gap: 7px; } .sf .stat canvas { width: 16px; height: 16px; } }
+.sf .pad { position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); width: 162px; height: 162px; opacity: .85; }
+.sf .pad i { position: absolute; width: 54px; height: 54px; display: grid; place-items: center; }
+.sf .pad i::after { content: ""; border: 9px solid transparent; border-bottom: 13px solid #fff; border-top: 0; }
+.sf .pad .right::after { rotate: 90deg; } .sf .pad .down::after { rotate: 180deg; } .sf .pad .left::after { rotate: 270deg; }
+.sf .pad i.on { background: #f18243; }
+.sf .pad .up { left: 54px; top: 0; } .sf .pad .left { left: 0; top: 54px; } .sf .pad .right { right: 0; top: 54px; } .sf .pad .down { left: 54px; bottom: 0; }
+.sf .drop { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(44px, env(safe-area-inset-bottom)); width: 108px; height: 108px; padding: 0;
+  border: 1px solid #f8d2b0; border-radius: 50%; background: linear-gradient(135deg, #f49b67, #f18243 50%, #d9753c); color: #151a1e; font: inherit; font-size: 19px;
+  box-shadow: 0 6px 0 #a9552a, 0 0 30px rgb(241 130 67 / .45); opacity: .92; touch-action: none; }
+.sf .drop:active { translate: 0 4px; box-shadow: 0 2px 0 #a9552a; }
+.sf.touching .map { bottom: auto; top: 68px; }
+.sf.whole .map, .sf.whole .touch, .sf.whole .stats { display: none; }
+@media (max-width: 600px) { .sf .top { gap: 6px; font-size: 14px; } .sf .top > * { padding: 2px 9px; gap: 8px; } .sf .round { display: none; } .sf .stat { gap: 1px; } .sf .stat canvas { width: 17px; height: 17px; } }
 </style>
-<canvas class="scene"></canvas><canvas class="names"></canvas>
+<canvas class="scene"></canvas>
 <div class="top">
-  <div class="box"><span class="round"></span><span class="left"></span></div>
-  <div class="box stats"></div>
-  <span class="grow"></span>
-  <button class="box mute" type="button"></button>
+  <div class="glass"><span class="round"></span><span class="left-count"></span></div>
+  <div class="glass stats"></div>
+  <button class="glass mute" type="button"></button>
 </div>
 <div class="feed"></div>
-<canvas class="map box"></canvas>
-<div class="big" aria-live="polite"></div>
-<div class="touch"><div class="pad"><i class="up"></i><i class="left"></i><i class="right"></i><i class="down"></i></div>
-<button class="drop" type="button">BOMB</button></div>
-<div class="result box" hidden><h2></h2><table><thead><tr><th>#</th><th>Player</th><th>KOs</th><th>Points</th><th>Total</th></tr></thead><tbody></tbody></table></div>`;
+<canvas class="map glass"></canvas>
+<div class="big" role="status"></div>
+<div class="touch"><div class="pad"><i class="up glass"></i><i class="left glass"></i><i class="right glass"></i><i class="down glass"></i></div>
+<button class="drop" type="button">Bomb</button></div>
+<div class="result glass" hidden><h2></h2><table><thead><tr><th>#</th><th>Player</th><th>KOs</th><th>Points</th><th>Total</th></tr></thead><tbody></tbody></table></div>`;
 
 const STATS = [['b', 'Bombs'], ['f', 'Blast'], ['s', 'Speed'], ['k', 'Kick'], ['h', 'Shield']];
 const playerOf = ([slot, x, y, dir, flags, bombs, range, speed, kills]) => ({
@@ -78,19 +78,20 @@ const playerOf = ([slot, x, y, dir, flags, bombs, range, speed, kills]) => ({
   grace: Boolean(flags & FLAG.grace), moving: Boolean(flags & FLAG.moving),
 });
 
+/** Without `me` this is the big screen: the whole arena, nothing to control. */
 function createView({ root, me, room, send }) {
+  const watchOnly = me === null;
   const box = document.createElement('div');
-  box.className = 'sf';
+  box.className = watchOnly ? 'sf whole' : 'sf';
   box.innerHTML = HTML;
   root.append(box);
   const $ = (selector) => box.querySelector(selector);
   const scene = $('.scene').getContext('2d');
-  const names = $('.names').getContext('2d');
   const map = $('.map').getContext('2d');
-  const tiles = drawTiles();
   const sound = createSound();
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const looks = new Map(); // colour → sprites
+  let tiles = null; // sprites for the current zoom
+  let looks = new Map(); // colour → sprites in that colour
   const off = new AbortController();
 
   let people = new Map(room.players.map((p) => [p.id, p]));
@@ -104,21 +105,22 @@ function createView({ root, me, room, send }) {
   let shake = 0;
   let camera = null;
   let watching = null; // slot we follow after going out
+  let outSince = null; // when we went out, in ticks
   let held = [];
   let lastBeep = null;
   let frame = 0;
   let lastFrame = performance.now();
-  let size = { w: 0, h: 0, scale: 1 };
+  let size = { w: 0, h: 0, tile: 0, density: 1 };
 
   const personOf = (slot) => people.get(state.ids[slot]);
   const nameOf = (slot) => personOf(slot)?.name ?? 'Someone';
   const colorOfSlot = (slot) => {
-    state.colors[slot] = personOf(slot) ? colorOf(personOf(slot).color) : state.colors[slot] ?? '#a9a3c9';
+    state.colors[slot] = personOf(slot) ? colorOf(personOf(slot).color) : state.colors[slot] ?? '#c5cacb';
     return state.colors[slot];
   };
   const look = (slot) => {
     const color = colorOfSlot(slot);
-    if (!looks.has(color)) looks.set(color, { player: drawPlayer(color), keg: drawKeg(color), flame: mix(color, '#d8322b', 0.25) });
+    if (!looks.has(color)) looks.set(color, drawLook(size.tile, color));
     return looks.get(color);
   };
   const tileAt = (x, y) => (x < 0 || y < 0 || x >= state.w || y >= state.h ? undefined : state.grid[y * state.w + x]);
@@ -141,7 +143,7 @@ function createView({ root, me, room, send }) {
     ticks = shownTick = 0;
     flames = [];
     bits = [];
-    camera = watching = lastBeep = null;
+    camera = watching = lastBeep = outSince = null;
     remember();
     const self = state.players.get(mySlot());
     mine = self?.alive ? { x: self.x, y: self.y, px: self.x, py: self.y, errX: 0, errY: 0, trail: [], dir: self.dir, moving: false, idle: 0, due: performance.now() } : null;
@@ -166,7 +168,7 @@ function createView({ root, me, room, send }) {
     const wasPlaying = state.phase === 'playing';
     Object.assign(state, { phase: message.phase, time: message.time, ring: message.ring, warn: message.warn });
     for (const [i, tile] of message.tiles ?? []) {
-      if (state.grid[i] === '%' && tile !== 'X') scatter(i % state.w, Math.floor(i / state.w), ['#cf8238', '#98531f', '#f0ae5b'], 7);
+      if (state.grid[i] === '%' && tile !== 'X') scatter(i % state.w, Math.floor(i / state.w), ['#d9753c', '#a9552a', '#f49b67'], 7);
       state.grid[i] = tile;
     }
     for (const row of message.players ?? []) state.players.set(row[0], playerOf(row));
@@ -185,12 +187,15 @@ function createView({ root, me, room, send }) {
     if (history.length > 12) history.shift();
   }
 
-  /** Compares our own movement with the server's. It is fine if the server is where we were a moment ago. */
+  /**
+   * Compares our own movement with the server's. It is fine if the server is where we were a moment ago, or
+   * slightly past it: a turn arrives late there, and then it takes over our position.
+   */
   function correct() {
     const self = state.players.get(mySlot());
     if (!mine || !self) return;
     if (!self.alive) { mine = null; return; }
-    const known = mine.trail.some(([x, y]) => Math.abs(x - self.x) + Math.abs(y - self.y) < 350);
+    const known = mine.trail.some(([x, y]) => Math.abs(x - self.x) + Math.abs(y - self.y) < 900);
     const settled = mine.idle > 8 && !self.moving && (mine.x !== self.x || mine.y !== self.y);
     if (known && !settled) return;
     mine.errX += mine.x - self.x;
@@ -200,28 +205,27 @@ function createView({ root, me, room, send }) {
 
   function blast([owner, x, y, ...indexes]) {
     const reached = new Set(indexes);
-    const color = look(owner).flame;
     const until = performance.now() + FLAME * TICK_MS;
     for (const i of indexes) {
       const [fx, fy] = [i % state.w, Math.floor(i / state.w)];
       flames.push({
-        x: fx, y: fy, color, until,
+        x: fx, y: fy, owner, until,
         across: fy === y, down: fx === x,
         ends: [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => !reached.has((fy + dy) * state.w + fx + dx)),
       });
     }
-    const gap = camera ? Math.hypot(x - camera.x / TILE, y - camera.y / TILE) : 99;
+    const gap = camera ? Math.hypot(x - camera.x, y - camera.y) : 99;
     sound.boom(Math.max(0.015, 0.16 - gap * 0.012));
-    if (gap < 7 && !calm) shake = Math.max(shake, 5 - gap * 0.5);
+    if (gap < 7 && !calm) shake = Math.max(shake, 0.2 - gap * 0.02);
   }
 
   function scatter(x, y, colors, count) {
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const speed = 20 + Math.random() * 70;
+      const speed = 1.5 + Math.random() * 5;
       bits.push({
-        x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 30,
-        life: 0.4 + Math.random() * 0.4, color: colors[i % colors.length], size: 1 + (i % 3),
+        x: x + 0.5, y: y + 0.3, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 2,
+        life: 0.4 + Math.random() * 0.4, color: colors[i % colors.length], size: 0.06 + (i % 3) * 0.04,
       });
     }
   }
@@ -230,11 +234,11 @@ function createView({ root, me, room, send }) {
     const p = state.players.get(event.slot);
     const own = event.slot === mySlot();
     if (event.e === 'pick' && own) { sound.pick(); say([POWERUPS[event.kind], null]); }
-    if (event.e === 'shield') { scatter(tileOf(p.x), tileOf(p.y), ['#ffffff', '#a9a3c9'], 12); if (own) sound.shield(); }
-    if (event.e === 'collapse') { sound.boom(0.12); if (!calm) shake = 4; }
+    if (event.e === 'shield') { scatter(tileOf(p.x), tileOf(p.y), ['#ffffff', '#8fdcf5'], 14); if (own) sound.shield(); }
+    if (event.e === 'collapse') { sound.boom(0.12); if (!calm) shake = 0.15; }
     if (event.e !== 'out') return;
-    scatter(tileOf(p.x), tileOf(p.y), [colorOfSlot(event.slot), '#ffd23f', '#fff6e0'], 36);
-    if (own) { sound.out(); watching = event.by !== null && event.by !== event.slot ? event.by : null; }
+    scatter(tileOf(p.x), tileOf(p.y), [colorOfSlot(event.slot), '#f8d2b0', '#ffffff'], 36);
+    if (own) { sound.out(); outSince = state.time; watching = event.by !== null && event.by !== event.slot ? event.by : null; }
     if (event.by === null) say([nameOf(event.slot), event.slot], [' is out', null]);
     else if (event.by === event.slot) say([nameOf(event.slot), event.slot], [' blew themselves up', null]);
     else say([nameOf(event.by), event.by], [' got ', null], [nameOf(event.slot), event.slot]);
@@ -258,7 +262,7 @@ function createView({ root, me, room, send }) {
     state.scores = scores;
     state.result = result;
     const winners = result.filter((r) => r.place === 1);
-    const title = winners.length === 1 ? `${people.get(winners[0].id)?.name ?? 'Someone'} wins the round!` : 'Draw!';
+    const title = winners.length === 1 ? `${people.get(winners[0].id)?.name ?? 'Someone'} wins the round` : 'Nobody is left. It is a draw';
     $('.result h2').textContent = title;
     $('.result tbody').replaceChildren(...result.map((r) => {
       const row = document.createElement('tr');
@@ -284,7 +288,7 @@ function createView({ root, me, room, send }) {
     cell.className = 'stat';
     cell.title = label;
     const number = document.createElement('span');
-    cell.append(drawIcon(kind), number);
+    cell.append(drawIcon(kind, 48), number);
     $('.stats').append(cell);
     return { cell, number };
   });
@@ -293,7 +297,7 @@ function createView({ root, me, room, send }) {
     const self = state.players.get(mySlot());
     const alive = [...state.players.values()].filter((p) => p.alive).length;
     $('.round').textContent = `Round ${state.round}/${state.rounds}`;
-    $('.left').textContent = `${alive} left`;
+    $('.left-count').textContent = `${alive} left`;
     $('.stats').hidden = !self?.alive;
     if (self) {
       [self.bombs, self.range, self.speed, self.kick, self.shield].forEach((value, i) => {
@@ -306,13 +310,13 @@ function createView({ root, me, room, send }) {
     if (state.phase === 'countdown') {
       const seconds = Math.ceil((COUNTDOWN - state.time) / TICK_RATE);
       text = String(seconds);
-      hint = self ? 'Blow up crates, grab power-ups, be the last one standing' : 'You are in from the next round';
+      hint = self || watchOnly ? 'Blow up crates, grab power-ups, be the last one standing' : 'You are in from the next round';
       if (seconds !== lastBeep) { lastBeep = seconds; sound.beep(false); }
     } else if (state.phase === 'playing') {
-      if (state.time < TICK_RATE) text = 'Go!';
-      else if (state.time > COLLAPSE_START - 60 && state.time < COLLAPSE_START + 20) [text, hint] = ['Cave-in!', 'Get to the middle'];
-      else if (!self) hint = 'You are in from the next round';
-      else if (!self.alive && state.time - (self.outAt ??= state.time) < 60) [text, hint] = ['Boom!', 'You are out. Arrows or a tap show other players'];
+      if (state.time < TICK_RATE) text = 'Go';
+      else if (state.time > COLLAPSE_START - 60 && state.time < COLLAPSE_START + 20) [text, hint] = ['Cave-in', 'Get to the middle'];
+      else if (!self && !watchOnly) hint = 'You are in from the next round';
+      else if (self && !self.alive && outSince !== null && state.time - outSince < 60) [text, hint] = ['Boom', 'You are out. Use the arrows or tap to watch others'];
     }
     const big = $('.big');
     if (big.dataset.text !== text + hint) {
@@ -331,10 +335,11 @@ function createView({ root, me, room, send }) {
 
   let sentMove = '';
   function sendMove() {
+    if (watchOnly) return;
     const move = held.slice(0, 2);
     if (move.join() === sentMove) return;
     sentMove = move.join();
-    send({ move });
+    send(mine ? { move, at: [mine.x, mine.y] } : { move });
   }
 
   function hold(dir, down) {
@@ -350,6 +355,7 @@ function createView({ root, me, room, send }) {
   }
 
   function watchNext(step) {
+    if (watchOnly) return;
     const alive = [...state.players.values()].filter((p) => p.alive).map((p) => p.slot);
     if (alive.length) watching = alive[(alive.indexOf(watching) + step + alive.length) % alive.length];
   }
@@ -405,21 +411,21 @@ function createView({ root, me, room, send }) {
   // --- drawing -------------------------------------------------------------------------------
 
   function resize() {
-    const density = window.devicePixelRatio || 1;
+    const density = Math.min(2, window.devicePixelRatio || 1);
     const [w, h] = [box.clientWidth, box.clientHeight];
     if (!w || !h) return;
-    // Whole-number zoom keeps the pixels square. Show about 13 × 11 tiles or more.
-    const scale = Math.max(1, Math.floor(Math.min((w * density) / (13 * TILE), (h * density) / (11 * TILE), 4 * density)));
-    size = { w: Math.ceil((w * density) / scale), h: Math.ceil((h * density) / scale), scale, density };
-    const canvas = scene.canvas;
-    canvas.width = size.w;
-    canvas.height = size.h;
-    canvas.style.width = `${(size.w * scale) / density}px`;
-    canvas.style.height = `${(size.h * scale) / density}px`;
-    names.canvas.width = Math.round(w * density);
-    names.canvas.height = Math.round(h * density);
+    // Show at least about 11 × 9 tiles, so that everybody sees a bomb's whole reach.
+    const tile = watchOnly && state
+      ? Math.floor(Math.min(w / state.w, (h - BAR) / state.h) * density)
+      : Math.round(Math.max(24, Math.min(w / 11, h / 9, 68)) * density);
+    if (tile !== size.tile) {
+      tiles = drawTiles(tile);
+      looks = new Map();
+    }
+    size = { w: Math.round(w * density), h: Math.round(h * density), tile, density };
+    Object.assign(scene.canvas, { width: size.w, height: size.h });
     if (state) {
-      const zoom = w < 700 ? 2 : 4;
+      const zoom = w < 700 || h < 500 ? 2 : 4;
       Object.assign(map.canvas, { width: state.w, height: state.h });
       Object.assign(map.canvas.style, { width: `${state.w * zoom}px`, height: `${state.h * zoom}px` });
     }
@@ -462,23 +468,49 @@ function createView({ root, me, room, send }) {
   }
 
   function drawFlame(flame, now, left, top) {
+    const { tile } = size;
     const life = (flame.until - now) / (FLAME * TICK_MS);
-    const width = Math.round(Math.min(1, life * 2.2) * 7);
-    const x = flame.x * TILE - left;
-    const y = flame.y * TILE - top;
-    const flicker = Math.floor(now / 50 + flame.x + flame.y) % 2;
-    [[flame.color, 0], ['#ff7a1a', 2], ['#ffd23f', 4], ['#fff6e0', 5]].forEach(([color, inset]) => {
-      const half = width - inset - (inset ? flicker : 0);
-      if (half <= 0) return;
-      const [up, right, down, leftEnd] = flame.ends.map((end) => (end ? 2 + inset : 0));
-      scene.fillStyle = color;
-      if (flame.across) scene.fillRect(x + leftEnd, y + 8 - half, TILE - leftEnd - right, half * 2);
-      if (flame.down) scene.fillRect(x + 8 - half, y + up, half * 2, TILE - up - down);
-    });
+    const width = Math.min(1, life * 2) * (0.9 + 0.1 * Math.sin(now / 25 + flame.x * 2 + flame.y));
+    const [x, y] = [(flame.x - left) * tile, (flame.y - top) * tile];
+    const { color, glow } = look(flame.owner);
+    scene.drawImage(glow, x - tile * 0.5, y - tile * (0.5 + 2 * (SPRITE_HEIGHT - 1)), tile * 2, tile * 2 * SPRITE_HEIGHT);
+    for (const [paint, share] of [[color, 0.4], ['#f8d2b0', 0.26], ['#ffffff', 0.14]]) {
+      const half = share * width;
+      const [up, right, down, leftEnd] = flame.ends.map((end) => (end ? 0.12 + (0.4 - share) : 0));
+      const corner = (first, second) => (first || second ? half * tile : 0);
+      scene.fillStyle = paint;
+      scene.beginPath();
+      if (flame.across) {
+        const [l, r] = [corner(leftEnd), corner(right)];
+        scene.roundRect(x + leftEnd * tile, y + (0.5 - half) * tile, (1 - leftEnd - right) * tile, half * 2 * tile, [l, r, r, l]);
+      }
+      if (flame.down) {
+        const [t, b] = [corner(up), corner(down)];
+        scene.roundRect(x + (0.5 - half) * tile, y + up * tile, half * 2 * tile, (1 - up - down) * tile, [t, t, b, b]);
+      }
+      scene.fill();
+    }
+  }
+
+  /** The ring under a bomb goes out with its fuse, like the clock in the quiz. */
+  function drawFuse(bomb, now, x, y) {
+    const { tile } = size;
+    const rest = Math.max(0, (bomb.end - now) / (FUSE * TICK_MS));
+    const segments = 12;
+    scene.lineWidth = tile * 0.07;
+    for (let i = 0; i < segments; i++) {
+      const lit = i < rest * segments;
+      scene.strokeStyle = !lit ? 'rgb(90 190 225 / .18)' : rest < 0.3 ? '#ff6a4d' : '#8fdcf5';
+      scene.beginPath();
+      const from = (i / segments) * Math.PI * 2 - Math.PI / 2;
+      scene.ellipse(x + tile / 2, y + tile * 0.66, tile * 0.46, tile * 0.27, 0, from + 0.07, from + Math.PI * 2 / segments - 0.07);
+      scene.stroke();
+    }
   }
 
   function draw(now) {
     frame = requestAnimationFrame(draw);
+    if (!size.tile) return;
     const dt = Math.min(0.1, (now - lastFrame) / 1000);
     lastFrame = now;
     if (!state) return;
@@ -496,112 +528,155 @@ function createView({ root, me, room, send }) {
 
     // Follow our own player, then whoever we watch.
     const self = state.players.get(mySlot());
-    if (!mine && !state.players.get(watching)?.alive) {
+    if (!mine && !watchOnly && !state.players.get(watching)?.alive) {
       const last = watching ?? self?.slot;
       const from = places.get(last) ?? [state.w / 2, state.h / 2];
       const gap = (p) => Math.hypot(places.get(p.slot)[0] - from[0], places.get(p.slot)[1] - from[1]);
       const next = [...state.players.values()].filter((p) => p.alive).sort((a, b) => gap(a) - gap(b))[0];
       // Stay at the explosion for a moment.
-      if (next && (!self || state.time - (self.outAt ??= state.time) > 30)) watching = next.slot;
+      if (next && (outSince === null || state.time - outSince > 30 || state.phase !== 'playing')) watching = next.slot;
     }
     const [fx, fy] = places.get(mine ? self.slot : watching ?? self?.slot) ?? [state.w / 2, state.h / 2];
-    const goal = { x: (fx + 0.5) * TILE, y: (fy + 0.5) * TILE };
+    const goal = { x: fx + 0.5, y: fy + 0.5 };
     if (!camera) camera = goal;
     const pull = mine ? 1 : 1 - Math.exp(-dt * 6);
     camera = { x: camera.x + (goal.x - camera.x) * pull, y: camera.y + (goal.y - camera.y) * pull };
+    const { tile } = size;
+    const [viewW, viewH] = [size.w / tile, size.h / tile];
     const clampView = (centre, view, total) => (total <= view ? (total - view) / 2 : Math.min(Math.max(centre - view / 2, 0), total - view));
-    const topBar = Math.min(size.h * 0.2, (60 * size.density) / size.scale); // the map may be pushed below the display
-    let left = clampView(camera.x, size.w, state.w * TILE);
-    let top = clampView(camera.y - topBar, size.h - topBar, state.h * TILE) - topBar;
-    shake = Math.max(0, shake - dt * 14);
-    left = Math.round(left + (Math.random() - 0.5) * shake);
-    top = Math.round(top + (Math.random() - 0.5) * shake);
+    const bar = (BAR * size.density) / tile;
+    shake = Math.max(0, shake - dt * 0.5);
+    const snap = (value) => Math.round(value * tile) / tile; // whole pixels, or gaps show between the tiles
+    const left = snap(clampView(camera.x, viewW, state.w) + (Math.random() - 0.5) * shake);
+    const top = snap(clampView(camera.y - bar / 2, viewH - bar, state.h) - bar + (Math.random() - 0.5) * shake);
+    const put = (image, x, y) => scene.drawImage(image, Math.round((x - left) * tile), Math.round((y - top - (SPRITE_HEIGHT - 1)) * tile));
 
-    scene.fillStyle = '#17131f';
-    scene.fillRect(0, 0, size.w, size.h);
+    drawGround();
     const blink = Math.floor(now / 180) % 2 === 0;
-    for (let y = Math.max(0, Math.floor(top / TILE)); y < state.h && y * TILE < top + size.h; y++) {
-      for (let x = Math.max(0, Math.floor(left / TILE)); x < state.w && x * TILE < left + size.w; x++) {
-        const tile = tileAt(x, y);
-        const [sx, sy] = [x * TILE - left, y * TILE - top];
-        if (!isSolid(tile)) {
-          scene.drawImage(tiles.floor[(x + y) % 2], sx, sy);
-          if (isSolid(tileAt(x, y - 1))) { scene.fillStyle = 'rgb(23 19 31 / .35)'; scene.fillRect(sx, sy, TILE, 3); }
-          if (tile in POWERUPS) scene.drawImage(tiles[tile], sx, sy - (Math.floor(now / 300 + x) % 2));
-        } else {
-          scene.drawImage(tiles[tile], sx, sy);
-        }
-        if (state.warn && blink && ringOf(x, y, state.w, state.h) === state.warn) {
-          scene.fillStyle = 'rgb(216 50 43 / .6)';
-          scene.fillRect(sx, sy, TILE, TILE);
-        }
-      }
-    }
+    const rows = [Math.max(0, Math.floor(top)), Math.min(state.h - 1, Math.ceil(top + viewH))];
+    const columns = [Math.max(0, Math.floor(left)), Math.min(state.w - 1, Math.ceil(left + viewW))];
+    const eachColumn = (y, visit) => { for (let x = columns[0]; x <= columns[1]; x++) visit(x, y, tileAt(x, y)); };
+    const warned = (x, y) => state.warn && blink && ringOf(x, y, state.w, state.h) === state.warn;
 
+    for (let y = rows[0]; y <= rows[1]; y++) {
+      eachColumn(y, (x, _, kind) => {
+        if (isSolid(kind)) return;
+        put(tiles.floor[(x + y) % 2], x, y);
+        if (warned(x, y)) redden(x - left, y - top);
+      });
+    }
+    flames = flames.filter((f) => f.until > now);
+
+    // Bombs and players by row, so that walls in front cover their feet.
+    const things = new Map();
+    const place = (y, paint) => {
+      const row = Math.ceil(y - 0.01);
+      if (!things.has(row)) things.set(row, []);
+      things.get(row).push([y, paint]);
+    };
     for (const bomb of state.bombs.values()) {
-      const step = dt * 1000 / (2 * TICK_MS); // kicked bombs roll one tile in two ticks
+      const step = (dt * 1000) / (2 * TICK_MS); // kicked bombs roll one tile in two ticks
       bomb.sx += Math.max(-step, Math.min(step, bomb.x - bomb.sx));
       bomb.sy += Math.max(-step, Math.min(step, bomb.y - bomb.sy));
-      const rest = bomb.end - now;
-      const glowing = Math.floor(rest / (rest < 700 ? 70 : 220)) % (rest < 700 ? 2 : 4) === 0;
-      const [bx, by] = [Math.round(bomb.sx * TILE - left), Math.round(bomb.sy * TILE - top)];
-      scene.drawImage(look(bomb.owner).keg[glowing ? 1 : 0], bx, by - 1);
-      scene.fillStyle = blink ? '#ffd23f' : '#ff7a1a';
-      scene.fillRect(bx + 10 + (blink ? 1 : 0), by - 2, 2, 2);
+      place(bomb.sy - 0.02, () => {
+        const rest = bomb.end - now;
+        drawFuse(bomb, now, (bomb.sx - left) * tile, (bomb.sy - top) * tile);
+        put(look(bomb.owner).bomb[rest < 700 && Math.floor(rest / 90) % 2 === 0 ? 1 : 0], bomb.sx, bomb.sy + Math.sin(now / 120) * 0.02);
+      });
+    }
+    const standing = [...state.players.values()].filter((p) => p.alive);
+    for (const p of standing) {
+      const [x, y] = places.get(p.slot);
+      const { dir, moving } = p.slot === mySlot() && mine ? mine : p;
+      place(y, () => {
+        if (p.grace && blink) return;
+        put(look(p.slot).player[dir][moving ? 1 + (Math.floor(now / 110) % 2) : 0], x, y);
+        if (p.shield) drawShield(x - left, y - top, now);
+      });
     }
 
-    flames = flames.filter((f) => f.until > now);
-    for (const flame of flames) drawFlame(flame, now, left, top);
-
-    names.clearRect(0, 0, names.canvas.width, names.canvas.height);
-    names.font = `bold ${Math.round(12 * size.density)}px ui-monospace, Menlo, Consolas, monospace`;
-    names.textAlign = 'center';
-    names.lineJoin = 'round';
-    names.lineWidth = 4 * size.density;
-    names.strokeStyle = '#17131f';
-    const standing = [...state.players.values()].filter((p) => p.alive).sort((a, b) => places.get(a.slot)[1] - places.get(b.slot)[1]);
-    for (const p of standing) {
-      const own = p.slot === mySlot() && mine;
-      const [x, y] = places.get(p.slot);
-      const [sx, sy] = [Math.round(x * TILE - left), Math.round(y * TILE - top)];
-      if (sx < -TILE || sy < -TILE || sx > size.w || sy > size.h + TILE) continue;
-      const { dir, moving } = own ? mine : p;
-      const step = moving ? 1 + (Math.floor(now / 110) % 2) : 0;
-      scene.fillStyle = 'rgb(23 19 31 / .4)';
-      scene.fillRect(sx + 3, sy + 12, 10, 3);
-      if (!p.grace || blink) scene.drawImage(look(p.slot).player[dir][step], sx, sy - 3 - (step === 2 ? 1 : 0));
-      if (p.shield) {
-        scene.strokeStyle = blink ? '#fff6e0' : '#a9a3c9';
-        scene.lineWidth = 1;
-        scene.strokeRect(sx + 0.5, sy - 3.5, 15, 18);
+    for (let y = rows[0]; y <= rows[1] + 1; y++) {
+      if (y <= rows[1]) {
+        eachColumn(y, (x, _, kind) => {
+          if (isSolid(kind)) {
+            put(tiles[kind], x, y);
+            if (warned(x, y)) redden(x - left, y - top - 0.3);
+          } else if (kind in POWERUPS) put(tiles[kind], x, y + Math.sin(now / 300 + x) * 0.04);
+        });
       }
-      if (own && state.phase === 'countdown' && blink) {
-        scene.fillStyle = '#ffd23f';
-        [[5, 1], [3, 2], [1, 3]].forEach(([width, row]) => scene.fillRect(sx + 8 - Math.ceil(width / 2), sy - 15 + row, width, 1));
-      }
-      const name = nameOf(p.slot);
-      names.fillStyle = own ? '#ffd23f' : '#fff6e0';
-      names.strokeText(name, (sx + 8) * size.scale, (sy - 5) * size.scale);
-      names.fillText(name, (sx + 8) * size.scale, (sy - 5) * size.scale);
+      for (const flame of flames) if (flame.y === y) drawFlame(flame, now, left, top);
+      for (const [, paint] of (things.get(y) ?? []).sort((a, b) => a[0] - b[0])) paint();
     }
 
     bits = bits.filter((b) => (b.life -= dt) > 0);
     for (const b of bits) {
-      b.vy += 160 * dt;
+      b.vy += 11 * dt;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       scene.fillStyle = b.color;
-      scene.fillRect(Math.round(b.x - left), Math.round(b.y - top), b.size, b.size);
+      scene.fillRect((b.x - left) * tile, (b.y - top) * tile, b.size * tile, b.size * tile);
     }
+    for (const p of standing) drawName(p, places.get(p.slot), left, top, now);
     drawMap(places, blink);
   }
 
-  const MAP_COLORS = { '#': '#6c6692', '%': '#98531f', X: '#5a3038', '.': '#2b7671' };
+  function drawGround() {
+    const { w, h } = size;
+    scene.fillStyle = DARK;
+    scene.fillRect(0, 0, w, h);
+    for (const [x, y, color] of [[w, 0, 'rgb(241 130 67 / .24)'], [0, h, 'rgb(0 122 165 / .42)']]) {
+      const light = scene.createRadialGradient(x, y, 0, x, y, Math.max(w, h) * 0.6);
+      light.addColorStop(0, color);
+      light.addColorStop(1, 'rgb(15 19 23 / 0)');
+      scene.fillStyle = light;
+      scene.fillRect(0, 0, w, h);
+    }
+  }
+
+  function redden(x, y) {
+    scene.fillStyle = 'rgb(255 106 77 / .45)';
+    scene.fillRect(x * size.tile, y * size.tile, size.tile, size.tile);
+  }
+
+  function drawShield(x, y, now) {
+    const { tile } = size;
+    scene.beginPath();
+    scene.ellipse((x + 0.5) * tile, (y + 0.28) * tile, tile * 0.48, tile * 0.62, 0, 0, 7);
+    scene.fillStyle = 'rgb(143 220 245 / .16)';
+    scene.fill();
+    scene.lineWidth = tile * 0.04;
+    scene.strokeStyle = `rgb(143 220 245 / ${0.65 + 0.3 * Math.sin(now / 200)})`;
+    scene.stroke();
+  }
+
+  function drawName(p, [px, py], left, top, now) {
+    const { tile, density } = size;
+    const own = p.slot === mySlot();
+    const [x, y] = [(px - left + 0.5) * tile, (py - top - 0.52) * tile];
+    scene.font = `600 ${13 * density}px "Albert Sans", Archivo, Arial, sans-serif`;
+    scene.textAlign = 'center';
+    scene.lineJoin = 'round';
+    scene.lineWidth = 4 * density;
+    scene.strokeStyle = 'rgb(15 19 23 / .85)';
+    scene.fillStyle = own ? '#f49b67' : '#ffffff';
+    scene.strokeText(nameOf(p.slot), x, y);
+    scene.fillText(nameOf(p.slot), x, y);
+    if (!own || state.phase !== 'countdown') return;
+    const tip = y - 16 * density + Math.sin(now / 150) * 3 * density; // "this is you"
+    scene.fillStyle = '#f18243';
+    scene.beginPath();
+    scene.moveTo(x, tip);
+    scene.lineTo(x - 9 * density, tip - 13 * density);
+    scene.lineTo(x + 9 * density, tip - 13 * density);
+    scene.fill();
+  }
+
+  const MAP_COLORS = { '#': '#2f6b83', '%': '#a9552a', X: '#4a3338', '.': '#17242c' };
   function drawMap(places, blink) {
     for (let y = 0; y < state.h; y++) {
       for (let x = 0; x < state.w; x++) {
         const warned = state.warn && blink && ringOf(x, y, state.w, state.h) === state.warn;
-        map.fillStyle = warned ? '#d8322b' : MAP_COLORS[tileAt(x, y)] ?? '#ffd23f';
+        map.fillStyle = warned ? '#ff6a4d' : MAP_COLORS[tileAt(x, y)] ?? '#8fdcf5';
         map.fillRect(x, y, 1, 1);
       }
     }
@@ -633,7 +708,7 @@ function createView({ root, me, room, send }) {
 }
 
 export const view = {
-  about: 'Drop powder kegs, blow up crates for power-ups and be the last one standing. Move with the arrow keys or WASD, drop a keg with Space. On a phone, use the buttons on the screen.',
+  about: 'Blow up crates, collect power-ups and be the last one standing. Move with the arrow keys or WASD, drop a bomb with the space bar. On a phone, use the buttons on the screen.',
   scoring: '1 point for everyone you outlast, 2 for each knockout, 3 for winning a round.',
   options: [{ key: 'rounds', label: 'Rounds', values: [1, 3, 5] }],
   createView,
