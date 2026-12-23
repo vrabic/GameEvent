@@ -141,6 +141,11 @@ export class CometRun {
     this.sendTo(playerId, this.#sync());
   }
 
+  /** A big screen was opened while the match is running. */
+  onScreenConnected(screenId) {
+    this.sendTo(screenId, this.#sync());
+  }
+
   /** A player left for good. Their comet flies on straight until it crashes. */
   onPlayerRemoved(playerId) {
     this.gone.add(playerId);
