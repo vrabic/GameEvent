@@ -649,7 +649,7 @@ function createView({ root, me, room, send }) {
     let n = 0;
     for (const [cells, at] of p.queue) {
       const ready = at <= time();
-      for (let i = 0; i < cells && n < 36; i++, n++) {
+      for (let i = 0; i < cells && n < 33; i++, n++) {
         const [x, y] = [main.x - 14 - cell * (1 + (n % 3) * 1.12), main.y + 28 + Math.floor(n / 3) * cell * 1.12];
         g.fillStyle = ready ? (Math.floor(performance.now() / 160) % 2 && !calm ? '#ffb39f' : '#ff6a4d') : '#7c8791';
         g.fillRect(x, y, cell, cell);
