@@ -77,7 +77,7 @@ export const style = `
 .ink-hunch .ih-pen .ih-blob { background: currentColor; border-radius: 1px; }
 .ink-hunch .ih-color .ih-blob { width: 26px; height: 26px; border-radius: 6px; border: 1px solid #ffffff80; }
 
-.ink-hunch .ih-talk { grid-area: talk; min-height: 0; overflow: hidden; margin-bottom: 6px; }
+.ink-hunch .ih-talk { grid-area: talk; min-height: 0; overflow: hidden; margin-bottom: 44px; /* room for the reactions button */ }
 .ink-hunch .ih-lines { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 4px 8px; list-style: none; overflow-wrap: anywhere; }
 .ink-hunch .ih-lines li { padding: 1px 8px; }
 .ink-hunch .ih-lines b { font-weight: 600; }
