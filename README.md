@@ -39,7 +39,9 @@ the whole link when it starts; only people who have it can add questions.
 For a projector or TV, open `/screen.html` and enter the room code, or follow
 "Open the big screen" in the lobby. Such a screen watches and takes no seat. The
 overall ranking gives 100 points for the first place of a match, 10 for the last
-and evenly spread points in between. A room with results stays for three hours
+and evenly spread points in between. The
+host can add team rankings, such as locations: a team counts with the average
+points of its people per match. A room with results stays for three hours
 after everybody has left.
 
 [Adding a game](docs/adding-a-game.md) describes what a game has to provide.

@@ -1,6 +1,7 @@
 import { games } from '../games/index.js';
 import { AVATARS } from '../../public/party/avatars.js';
 import { REACTIONS } from '../../public/party/reactions.js';
+import { Contests } from './contests.js';
 import { Evening, pointsFor, withPlaces } from './evening.js';
 
 export const MAX_PLAYERS = 24;
@@ -28,6 +29,7 @@ export class Room {
     this.players = new Map(); // in order of joining
     this.screens = new Map(); // watching connections without a player, such as a projector
     this.evening = new Evening();
+    this.contests = new Contests();
     this.finale = false; // everybody sees the winner of the evening
     this.gameId = games.keys().next().value;
     this.options = games.get(this.gameId).defaults;
@@ -56,6 +58,7 @@ export class Room {
     if (formerId) {
       this.#departed.delete(token);
       this.evening.move(formerId, player.id);
+      this.contests.move(formerId, player.id);
     }
     this.#welcome(player);
     return player;
@@ -94,6 +97,7 @@ export class Room {
   #welcome(player) {
     clearTimeout(this.#emptyTimer);
     player.send({ t: 'joined', you: player.id, token: player.token, code: this.code });
+    this.#sendTeams(player);
     this.#sendRoom();
     this.game?.onPlayerConnected(player.id);
   }
@@ -120,6 +124,7 @@ export class Room {
     this.players.delete(id);
     this.game?.onPlayerRemoved(id);
     if (player.token && this.evening.has(id)) this.#departed.set(player.token, id);
+    else this.contests.forget(id);
     if (![...this.players.values()].every((p) => p.bot)) this.#sendRoom();
     else if (this.evening.matches) this.#wait();
     else this.close();
@@ -173,6 +178,17 @@ export class Room {
     this.#sendRoom();
   }
 
+  setTeam(player, contest, team) {
+    if (!this.contests.choose(player.id, contest, team)) return;
+    this.#sendTeams(player);
+    this.#sendRoom();
+  }
+
+  // Goes to this person only: some choices are nobody else's business.
+  #sendTeams(player) {
+    player.send?.({ t: 'teams', teams: this.contests.choicesOf(player.id) });
+  }
+
   react(player, reaction) {
     const now = Date.now();
     if (!Number.isInteger(reaction) || !(reaction in REACTIONS) || now - (player.reactedAt ?? 0) < REACTION_GAP_MS) return;
@@ -212,6 +228,12 @@ export class Room {
   setOptions(options) {
     if (this.game) return;
     this.options = games.get(this.gameId).cleanOptions(options);
+    this.#sendRoom();
+  }
+
+  setContest(id, settings) {
+    if (this.game || !this.contests.set(id, settings)) return;
+    for (const player of this.players.values()) this.#sendTeams(player);
     this.#sendRoom();
   }
 
@@ -310,10 +332,11 @@ export class Room {
       options: this.options,
       result: this.lastResult,
       evening: { matches: this.evening.matches, ranking: this.#ranking() },
+      contests: this.contests.summary(this.evening.ranking()),
       finale: this.finale,
       max: MAX_PLAYERS,
       players: [...this.players.values()].map((p) => ({
-        id: p.id, name: p.name, color: p.color, avatar: p.avatar, bot: p.bot, online: p.bot || p.send !== null,
+        id: p.id, name: p.name, color: p.color, avatar: p.avatar, bot: p.bot, teams: this.contests.shownFor(p.id), online: p.bot || p.send !== null,
       })),
     });
   }

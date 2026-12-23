@@ -4,6 +4,7 @@ import { offline } from '../net.js';
 import { AVATARS, createAvatarPicker } from './avatars.js';
 import { createPlayerWall } from './players.js';
 import { HOW_POINTS_WORK, finaleView, rankingList } from './ranking.js';
+import { createContestSetup, createTeamChoice, teamRanking } from './teams.js';
 import { createReactionBar, createReactionLayer } from './reactions.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +16,7 @@ const el = (tag, className, text) => {
 };
 
 /** me: () => id of this player. avatar: { get, set }, remembers the choice on this device. */
-export function createParty({ colorOf, send, me, avatar, onSecondClick }) {
+export function createParty({ colorOf, send, me, avatar, device, onSecondClick }) {
   let room = null;
   let drawn = ''; // what #evening shows, to redraw it only on a change
   let finaleShown = false;
@@ -29,6 +30,52 @@ export function createParty({ colorOf, send, me, avatar, onSecondClick }) {
     onPick(index) { avatar.set(String(index)); send({ t: 'avatar', avatar: index }); },
   });
   $('avatar').append(picker.root);
+
+  let teams = {}; // this player's own choices, contest id => index
+  let teamsDrawn = '';
+  const choice = createTeamChoice({
+    onChoose(contest, team) {
+      if (contest.id === 'place') device.set('place', contest.teams[team] ?? '');
+      send({ t: 'team', contest: contest.id, team });
+    },
+  });
+  $('team-choice').append(choice.root);
+  const setup = createContestSetup({
+    onChange(contest, settings) {
+      if (contest.id === 'place' && settings.teams) device.set('places', settings.teams.join(', '));
+      send({ t: 'contest', contest: contest.id, ...settings });
+    },
+    remembered: () => device.get('places') ?? '',
+  });
+  $('contests').append(setup.root);
+
+  function drawTeams() {
+    const active = room.contests.filter((c) => c.on);
+    $('team-choice').hidden = !active.length;
+    choice.update(active, teams);
+    $('contests').hidden = room.host !== me();
+    setup.update(room.contests);
+    const scored = active.filter((c) => c.standings.length);
+    const key = JSON.stringify([scored, teams]);
+    if (key === teamsDrawn) return;
+    teamsDrawn = key;
+    $('team-rankings').hidden = !scored.length;
+    $('team-rankings').replaceChildren(...scored.map((c) => {
+      const box = el('section');
+      box.append(el('h2', '', c.title), teamRanking(c, teams[c.id]));
+      return box;
+    }));
+  }
+
+  // Somebody who comes back another day finds their location already picked.
+  let offered = false;
+  function offerPlace() {
+    const place = room.contests.find((c) => c.id === 'place');
+    const index = place.teams.indexOf(device.get('place'));
+    if (offered || !place.on) return;
+    offered = true;
+    if (index >= 0 && !('place' in teams)) send({ t: 'team', contest: 'place', team: index });
+  }
 
   const floats = createReactionLayer({ colorOf });
   const bar = createReactionBar({ onReact: (reaction) => send({ t: 'react', reaction }) });
@@ -45,7 +92,8 @@ export function createParty({ colorOf, send, me, avatar, onSecondClick }) {
   function drawEvening() {
     const { matches, ranking } = room.evening;
     const isHost = room.host === me();
-    const key = JSON.stringify([room.evening, room.finale, isHost, me()]);
+    const best = room.contests.filter((c) => c.on && c.standings.length);
+    const key = JSON.stringify([room.evening, room.finale && best, room.finale, isHost, me()]);
     if (key === drawn) return;
     const opens = room.finale && !finaleShown;
     finaleShown = room.finale;
@@ -55,7 +103,7 @@ export function createParty({ colorOf, send, me, avatar, onSecondClick }) {
     if (box.hidden) return box.replaceChildren();
     const actions = el('div', 'pt-actions');
     if (room.finale) {
-      box.replaceChildren(finaleView(ranking, { colorOf, me: me() }));
+      box.replaceChildren(finaleView(ranking, { colorOf, me: me(), contests: best }));
       if (isHost) actions.append(button('Back to the ranking', () => send({ t: 'finale', on: false })));
       if (opens) box.scrollIntoView({ block: 'start' });
     } else {
@@ -83,19 +131,25 @@ export function createParty({ colorOf, send, me, avatar, onSecondClick }) {
     showReaction(from, reaction) {
       floats.show(room?.players.find((p) => p.id === from), reaction);
     },
+    setTeams(next) {
+      teams = next;
+      if (room && !room.playing) drawTeams();
+    },
     /** next: the room as the server sent it, or null after leaving. */
     update(next) {
       room = next;
       bar.root.hidden = !room;
-      if (!room) { drawn = ''; finaleShown = false; bar.close(); return; }
+      if (!room) { teams = {}; offered = false; drawn = ''; finaleShown = false; bar.close(); return; }
       if (room.playing) return;
       const game = room.games.find((g) => g.id === room.game);
-      wall.update(room.players.filter((p) => game.bots || !p.bot), { me: me(), host: room.host });
+      wall.update(room.players.filter((p) => game.bots || !p.bot), { me: me(), host: room.host, contests: room.contests.filter((c) => c.on) });
       const self = room.players.find((p) => p.id === me());
       if (self) picker.set(self.avatar, colorOf(self.color));
       $('big-screen').hidden = offline;
       $('big-screen').href = `./screen.html#${room.code}`;
       drawEvening();
+      drawTeams();
+      offerPlace();
     },
   };
 }

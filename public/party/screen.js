@@ -4,11 +4,12 @@ import { colorOf } from '../palette.js';
 import { createHolo } from './holo.js';
 import { createPlayerWall } from './players.js';
 import { HOW_POINTS_WORK, finaleView, listNames, podium, rankingList } from './ranking.js';
+import { HOW_TEAMS_COUNT, teamRanking } from './teams.js';
 import { createReactionLayer } from './reactions.js';
 import { qrcode } from './vendor/qrcode.js';
 
 const RESULT_MS = 14_000; // how long the result of a match stays up
-const SWAP_MS = 12_000; // the lobby shows the players and the ranking in turn
+const SWAP_MS = 12_000; // the lobby shows its pages in turn
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, className, text) => {
@@ -27,7 +28,7 @@ let code = /^#[a-z]{4}$/i.test(location.hash) ? location.hash.slice(1).toUpperCa
 let room = null;
 let match = null; // { id, view, waiting }
 let resultUntil = 0;
-let showRanking = true;
+let page = 0; // of the lobby: ranking, teams, players
 let timer;
 
 const line = connect({
@@ -41,7 +42,7 @@ const handlers = {
   room(next) {
     const ended = room?.playing && !next.playing;
     if (next.playing || next.game !== room?.game) resultUntil = 0;
-    if (ended) { endMatch(); showRanking = true; resultUntil = next.result?.length ? Date.now() + RESULT_MS : 0; }
+    if (ended) { endMatch(); page = 0; resultUntil = next.result?.length ? Date.now() + RESULT_MS : 0; }
     room = next;
     match?.view?.onRoom?.(room);
     if (room.playing && !match) startMatch();
@@ -98,16 +99,17 @@ function draw() {
   $('playing-join').textContent = `Join at ${place()} with ${room.code}`;
   if (onStage) return;
   const left = resultUntil - Date.now();
-  if (room.finale) return scene.replaceChildren(finaleView(room.evening.ranking, { colorOf }));
+  if (room.finale) return scene.replaceChildren(finaleView(room.evening.ranking, { colorOf, contests: scoredContests() }));
   if (left > 0) {
     scene.replaceChildren(resultScene(title));
     timer = setTimeout(draw, left);
     return;
   }
   scene.replaceChildren(roomScene(title));
-  if (room.evening.matches && room.players.length) timer = setTimeout(() => { showRanking = !showRanking; draw(); }, SWAP_MS);
+  if (room.evening.matches && room.players.length) timer = setTimeout(() => { page++; draw(); }, SWAP_MS);
 }
 
+const scoredContests = () => room.contests.filter((c) => c.on && c.standings.length);
 const place = () => location.host + location.pathname.replace(/screen\.html$/, '').replace(/\/$/, '');
 const joinLink = () => `${location.origin}${location.pathname.replace(/screen\.html$/, '')}#${room.code}`;
 
@@ -117,12 +119,24 @@ function roomScene(title) {
   const root = el('div', 'pt-room');
   const right = el('section', 'pt-now');
   const { matches, ranking } = room.evening;
-  if (matches && showRanking) {
+  const contests = scoredContests();
+  // All contests on one page if they fit, otherwise one page each.
+  const rows = contests.reduce((sum, c) => sum + c.standings.length, 0);
+  const groups = rows > 7 ? contests.map((c) => [c]) : contests.length ? [contests] : [];
+  const pages = matches ? ['ranking', ...groups, 'players'] : ['players'];
+  const shown = pages[page % pages.length];
+  if (Array.isArray(shown)) {
+    right.append(heading('Team ranking', HOW_TEAMS_COUNT), ...shown.map((c) => {
+      const box = el('div', 'pt-contest');
+      box.append(el('h2', '', c.title), teamRanking(c));
+      return box;
+    }));
+  } else if (shown === 'ranking') {
     right.append(heading('Overall ranking', `After ${matches} ${matches === 1 ? 'match' : 'matches'}. ${HOW_POINTS_WORK}`), rankingList(ranking, { colorOf }));
   } else {
     const people = room.players.filter((p) => !p.bot).length;
     right.append(heading(people === 1 ? '1 player is in' : `${people} players are in`, `${room.playing ? 'Now playing' : 'Next game'}: ${title}`), wall.root);
-    wall.update(room.players, { host: room.host });
+    wall.update(room.players, { host: room.host, contests: room.contests.filter((c) => c.on) });
   }
   root.append(codeBlock.node, right);
   return root;
