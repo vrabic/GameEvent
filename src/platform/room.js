@@ -247,6 +247,7 @@ export class Room {
       finish: (standings) => this.#finish(standings),
     });
     this.#sendRoom();
+    for (const id of this.screens.keys()) this.game.onScreenConnected?.(id);
     this.#run(this.game);
   }
 

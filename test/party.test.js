@@ -160,6 +160,9 @@ test('a screen watches without being a player', (t) => {
 
   const second = client(registry);
   second.say({ t: 'screen', code });
+  room.game.finish([]);
+  ana.say({ t: 'start' });
+  assert.equal(room.game.screens.length, 1, 'a screen that was open before the start is announced too');
   ana.say({ t: 'leave' });
   ben.say({ t: 'leave' });
   assert.ok(second.last('left'), 'the screen hears that the room is gone');

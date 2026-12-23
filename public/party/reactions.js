@@ -5,6 +5,7 @@ export const REACTIONS = ['👏', '😂', '🔥', '😮', '💀', '❤️', '�
 
 const NAMES = ['Applause', 'Laughing', 'Fire', 'Wow', 'I am dead', 'Love', 'Party', 'Crying'];
 const FLOAT_MS = 3200;
+const STAY_OPEN_MS = 4000; // after the last tap
 const MAX_FLOATING = 40;
 
 /** The layer in which reactions float up. It never catches a tap. */
@@ -20,6 +21,7 @@ export function createReactionLayer({ colorOf }) {
       const node = document.createElement('div');
       node.className = 'pt-float';
       node.style.left = `${6 + Math.random() * 82}%`;
+      node.style.marginBottom = `${Math.round(Math.random() * 90)}px`;
       node.style.setProperty('--sway', `${Math.round(Math.random() * 80 - 40)}px`);
       const emoji = document.createElement('span');
       emoji.className = 'pt-emoji';
@@ -57,7 +59,10 @@ export function createReactionBar({ onReact }) {
   toggle.setAttribute('aria-label', 'Send a reaction');
   toggle.setAttribute('aria-expanded', 'false');
   toggle.setAttribute('aria-controls', list.id);
+  let idle;
   const open = (on) => {
+    clearTimeout(idle);
+    if (on) idle = setTimeout(() => open(false), STAY_OPEN_MS);
     list.hidden = !on;
     toggle.setAttribute('aria-expanded', String(on));
   };
@@ -67,7 +72,7 @@ export function createReactionBar({ onReact }) {
     button.type = 'button';
     button.textContent = emoji;
     button.setAttribute('aria-label', NAMES[i]);
-    button.addEventListener('click', () => onReact(i));
+    button.addEventListener('click', () => { onReact(i); open(true); });
     list.append(button);
   });
   // Space and the arrow keys steer games: a focused button must not react to them.

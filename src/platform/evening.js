@@ -30,6 +30,7 @@ export class Evening {
    * Bots take places but are not ranked.
    */
   add(results) {
+    if (results.every((r) => r.bot)) return;
     this.matches++;
     const before = new Map(this.ranking().map((p) => [p.id, p.place]));
     for (const p of this.#people.values()) { p.gained = 0; p.was = before.get(p.id); }

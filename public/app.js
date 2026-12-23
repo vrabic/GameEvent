@@ -1,6 +1,7 @@
 // Everything around the games: name and code, the lobby, the final ranking.
 import { connect, offline } from './net.js';
 import { colorOf } from './palette.js';
+import { createParty } from './party/lobby.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, className, text) => {
@@ -24,6 +25,8 @@ let room = null;
 let match = null; // { view, waiting: messages that came before the view was loaded }
 const loaded = new Map(); // game id => its view module
 let wantedBots = 0;
+
+const party = createParty({ colorOf, send: (message) => line.send(message), me: () => me, onSecondClick, avatar: { get: () => device.get('avatar'), set: (value) => device.set('avatar', value) } });
 
 const line = connect({
   onOpen() {
@@ -51,6 +54,7 @@ const handlers = {
     else { endMatch(); drawLobby(); }
     if (match) drawMatchBar();
     show(room.playing ? 'match' : 'lobby');
+    party.update(room);
     loadView(room.game).then(() => { if (!room?.playing) drawLobby(); });
   },
   game(message) {
@@ -58,6 +62,7 @@ const handlers = {
     if (match.view) match.view.onMessage(message);
     else match.waiting.push(message);
   },
+  react({ from, reaction }) { party.showReaction(from, reaction); },
   error({ code, message }) {
     if (code === 'no-room' && tab.get('token')) message = 'That room is closed. Open a new one or enter another code.';
     if (!room || code === 'no-room' || code === 'full') { forgetSeat(); show('home'); $('enter-error').textContent = message; }
@@ -70,6 +75,7 @@ const handlers = {
 function forgetSeat() {
   endMatch();
   me = room = null;
+  party.update(null);
   tab.remove('room');
   tab.remove('token');
 }
@@ -88,10 +94,19 @@ function notice(text, ms) {
 
 // ---- name and code
 
+// The picture's walls: the same drawing in layers, one above the other.
+const layer = $('board').firstElementChild;
+for (let i = 1; i <= 8; i++) {
+  const copy = layer.cloneNode(true);
+  copy.style.setProperty('--i', i);
+  $('board').append(copy);
+}
+
 $('nickname').value = device.get('name') ?? '';
 $('code').value = /^#[a-z]{4}$/i.test(location.hash) ? location.hash.slice(1).toUpperCase() : '';
 $('with-code').hidden = offline;
 if (offline) {
+  $('nickname').value ||= 'Player 1';
   $('intro').textContent = 'This preview runs on your device only, so your opponents are bots.';
   $('create').textContent = 'Try it against bots';
   $('create').className = 'primary';
@@ -102,7 +117,7 @@ function enter(message) {
   if (!name) { $('enter-error').textContent = 'Enter a nickname first.'; $('nickname').focus(); return; }
   $('enter-error').textContent = '';
   device.set('name', name);
-  line.send({ ...message, name });
+  line.send({ ...message, name, avatar: party.avatar() });
 }
 
 $('enter').addEventListener('submit', (event) => {
@@ -171,14 +186,6 @@ function drawLobby() {
     : missing > 0 ? `${game.title} needs at least ${game.minPlayers} players.${game.bots ? ' Add a bot to try it alone.' : ''}` : '';
 
   $('headcount').textContent = people.length === 1 ? '1 player is in' : `${people.length} players are in`;
-  $('players').replaceChildren(...room.players.filter((p) => game.bots || !p.bot).map((p) => {
-    const item = el('li', p.online ? '' : 'offline');
-    item.style.setProperty('--seat', colorOf(p.color));
-    const notes = [p.id === me && 'You', p.id === room.host && 'Host', p.bot && 'Bot', !p.online && 'Reconnecting'].filter(Boolean);
-    item.append(el('b', '', p.name));
-    if (notes.length) item.append(el('small', '', notes.join(', ')));
-    return item;
-  }));
 
   drawResult(view);
 }

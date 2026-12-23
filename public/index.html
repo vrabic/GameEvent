@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Game night</title>
-<meta name="theme-color" content="#16299e">
+<meta name="theme-color" content="#0f1317">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./party/party.css">
 </head>
 <body>
 <p id="notice" role="status" hidden></p>
@@ -24,26 +25,14 @@
     <button id="create" type="button">Open a new room</button>
     <p id="enter-error" class="error" role="alert"></p>
   </form>
-  <div class="picture">
-    <svg viewBox="0 0 600 700" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Three comets racing across the sky and leaving trails of light">
-      <rect width="600" height="700" fill="#ffb3d9"/>
-      <circle cx="430" cy="560" r="250" fill="#f58fc3"/>
-      <circle cx="430" cy="560" r="170" fill="#d76aa3"/>
-      <g fill="none" stroke-linejoin="round" stroke-width="44">
-        <path d="M-40 610H250V390H120V210H330" stroke="#0c1350"/>
-        <path d="M640 640H400V470H500V300H410" stroke="#2340e8"/>
-        <path d="M180 -40V90H480V170" stroke="#c9301a"/>
-      </g>
-      <g fill="none" stroke-linejoin="round" stroke-width="10" stroke="#fff" opacity=".9">
-        <path d="M-40 610H250V390H120V210H330"/><path d="M640 640H400V470H500V300H410"/><path d="M180 -40V90H480V170"/>
-      </g>
-      <g id="heads">
-        <circle cx="345" cy="210" r="46" fill="#0c1350"/><circle cx="345" cy="210" r="24" fill="#fff"/>
-        <circle cx="398" cy="300" r="46" fill="#2340e8"/><circle cx="398" cy="300" r="24" fill="#fff"/>
-        <circle cx="480" cy="182" r="46" fill="#c9301a"/><circle cx="480" cy="182" r="24" fill="#fff"/>
-      </g>
-      <g fill="#fff"><path d="M70 90l8 22 22 8-22 8-8 22-8-22-22-8 22-8z"/><path d="M540 60l6 16 16 6-16 6-6 16-6-16-16-6 16-6z"/><path d="M330 560l7 19 19 7-19 7-7 19-7-19-19-7 19-7z"/></g>
-    </svg>
+  <div class="picture" aria-hidden="true">
+    <div id="board" class="board">
+      <svg viewBox="0 0 400 400">
+        <path stroke="#f18243" d="M40 400V320H200V200H120V80H240"/>
+        <path stroke="#5abee1" d="M400 280H280V160H360V40H300"/>
+        <path stroke="#fff" d="M0 40H80V240H40"/>
+      </svg>
+    </div>
   </div>
 </main>
 
@@ -53,6 +42,7 @@
       <h2>Room code</h2>
       <p id="room-code"></p>
       <button id="copy-link" type="button">Copy invite link</button>
+      <a id="big-screen" target="_blank" rel="noopener">Open the big screen</a>
     </div>
     <div>
       <label for="game">Game</label>
@@ -69,7 +59,7 @@
       </div>
     </div>
     <div class="last">
-      <button id="start" class="dark" type="button">Start the game</button>
+      <button id="start" class="primary" type="button">Start the game</button>
       <p id="start-hint"></p>
     </div>
   </section>
@@ -79,8 +69,10 @@
       <ol id="ranking"></ol>
       <p id="scoring"></p>
     </div>
+    <div id="evening" hidden></div>
     <h1 id="headcount"></h1>
-    <ul id="players"></ul>
+    <div id="wall"></div>
+    <details id="avatar"><summary>Change your avatar</summary></details>
     <button id="leave-lobby" class="quiet" type="button">Leave the room</button>
   </section>
 </main>
