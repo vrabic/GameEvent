@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game night</title>
+<meta name="theme-color" content="#0f1317">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<p id="notice" role="status" hidden></p>
+
+<main id="home" hidden>
+  <form id="enter">
+    <h1>Game night</h1>
+    <p id="intro">Play together from anywhere. Everyone needs the same room code.</p>
+    <label for="nickname">Nickname</label>
+    <input id="nickname" maxlength="16" autocomplete="nickname" spellcheck="false" required>
+    <div id="with-code">
+      <label for="code">Room code</label>
+      <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button id="join" class="primary">Join the room</button>
+    </div>
+    <button id="create" type="button">Open a new room</button>
+    <p id="enter-error" class="error" role="alert"></p>
+  </form>
+  <div class="picture" aria-hidden="true">
+    <div id="board" class="board">
+      <svg viewBox="0 0 400 400">
+        <path stroke="#f18243" d="M40 400V320H200V200H120V80H240"/>
+        <path stroke="#5abee1" d="M400 280H280V160H360V40H300"/>
+        <path stroke="#fff" d="M0 40H80V240H40"/>
+      </svg>
+    </div>
+  </div>
+</main>
+
+<main id="lobby" hidden>
+  <section class="side">
+    <div id="code-block">
+      <h2>Room code</h2>
+      <p id="room-code"></p>
+      <button id="copy-link" type="button">Copy invite link</button>
+    </div>
+    <div>
+      <label for="game">Game</label>
+      <select id="game"></select>
+      <p id="about"></p>
+    </div>
+    <div id="options"></div>
+    <div id="bots-block">
+      <label for="bots">Bots</label>
+      <div class="stepper">
+        <button id="fewer" type="button" aria-label="Remove a bot">−</button>
+        <output id="bots">0</output>
+        <button id="more" type="button" aria-label="Add a bot">+</button>
+      </div>
+    </div>
+    <div class="last">
+      <button id="start" class="primary" type="button">Start the game</button>
+      <p id="start-hint"></p>
+    </div>
+  </section>
+  <section class="people">
+    <div id="result" hidden>
+      <h2 id="result-title"></h2>
+      <ol id="ranking"></ol>
+      <p id="scoring"></p>
+    </div>
+    <h1 id="headcount"></h1>
+    <ul id="players"></ul>
+    <button id="leave-lobby" class="quiet" type="button">Leave the room</button>
+  </section>
+</main>
+
+<main id="match" hidden>
+  <header>
+    <strong id="match-title"></strong>
+    <span id="match-code"></span>
+    <button id="stop" type="button">End match</button>
+    <button id="leave-match" type="button">Leave</button>
+  </header>
+  <div id="stage"></div>
+</main>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>
