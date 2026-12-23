@@ -32,7 +32,7 @@ export class MyGame {
 
   stepMs = 50;                    // step() is called at this rate, per game
 
-  constructor({ players, isHost, options, broadcast, sendTo, finish }) {}
+  constructor({ players, isHost, contests, options, broadcast, sendTo, finish }) {}
   step() {}
   onInput(playerId, input) {}
   onPlayerConnected(playerId) {}
@@ -45,6 +45,11 @@ One instance is one match, from "Start" to the final ranking.
 - `players()` returns who is present right now, as `{ id, name, color, bot }`.
   Call it at the start of each round, so late joiners get in. `bot` seats have
   no person behind them; they are only listed if `static bots` is true.
+  `teams` holds what a person picked in the lobby, such as `{ place: 1 }`, an
+  index into the names below. It is `{}` for bots and people who picked nothing.
+- `contests()` returns the team rankings that are switched on and public, as
+  `[{ id: 'place', teams: ['North', 'South'] }]`, for games in which these teams
+  play against each other. The private men/women choice is never in here.
 - `isHost(playerId)` tells whether this player leads the room right now. The view
   finds the same in `room.host`.
 - `broadcast(message)` sends an object to everyone in the room.
