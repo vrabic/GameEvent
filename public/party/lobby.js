@@ -139,6 +139,9 @@ export function createParty({ colorOf, send, me, avatar, device, onSecondClick }
     update(next) {
       room = next;
       bar.root.hidden = !room;
+      // In a match the button sits in the bar at the top, where no game has controls.
+      const place = room?.playing ? document.querySelector('#match header') : document.body;
+      if (bar.root.parentNode !== place) { bar.close(); place.append(bar.root); }
       if (!room) { teams = {}; offered = false; drawn = ''; finaleShown = false; bar.close(); return; }
       if (room.playing) return;
       const game = room.games.find((g) => g.id === room.game);
