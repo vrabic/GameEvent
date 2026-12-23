@@ -17,7 +17,7 @@ const PODIUM = [ // second, first, third
 ];
 
 export const view = {
-  about: 'Everyone answers the same question at the same time. You can change your answer until the clock stops. Each joker works once: 50:50 takes away two wrong answers, Ask the team shows what the others picked so far.',
+  about: 'Everyone answers the same question at the same time. You can change your answer until the clock stops. Each joker works once: 50:50 takes away two wrong answers, Ask the team shows what the others picked so far. The quiz goes on by itself, and the host can pause it at any time.',
   scoring: 'Every right answer earns the points of its round. Later rounds are harder and worth more.',
   options: [
     { key: 'rounds', label: 'Questions', values: [6, 10, 15] },
@@ -51,13 +51,32 @@ function createView({ root, me, room, send }) {
   let ends = 0; // when the phase is over, on this device's clock
   let shown = null; // the parts of the screen that change during a round
 
+  // The pause button of the host, and the note everybody sees during a pause.
+  // It moves along from screen to screen.
+  const pauseButton = button('tq-button', '', () => send({ pause: !state.paused }));
+  const pauseNote = el('span');
+  pauseNote.setAttribute('role', 'status');
+  const pause = el('div', 'tq-pause', pauseNote, pauseButton);
+
+  function paintPause() {
+    const isHost = me !== null && room.host === me;
+    pauseButton.hidden = !isHost;
+    pauseButton.textContent = state.paused ? 'Continue' : 'Pause';
+    pauseButton.classList.toggle('main', state.paused);
+    const host = room.players.find((p) => p.id === room.host)?.name ?? 'The host';
+    pauseNote.textContent = !state.paused ? '' : isHost ? 'Paused' : `Paused. ${host} continues the quiz.`;
+  }
+
   function onMessage(message) {
     if (message.k === 'state') {
       const newRound = message.round !== state?.round;
+      const samePhase = !newRound && message.phase === state.phase;
       state = message;
       ends = performance.now() + message.ms;
       if (newRound) own = { ...own, pick: null, hidden: [], team: null };
+      paintPause();
       if (state.phase === 'board' || state.phase === 'final') {
+        if (samePhase) return;
         drawBoard();
         stage.scrollTop = 0;
       } else {
@@ -77,6 +96,7 @@ function createView({ root, me, room, send }) {
   function onRoom(next) {
     room = next;
     if (!state) return;
+    paintPause();
     if (shown) paint();
     else drawBoard();
   }
@@ -109,7 +129,7 @@ function createView({ root, me, room, send }) {
     const about = [state.cat, level, state.by && `a question from ${state.by}`].filter(Boolean).join(', ');
     stage.replaceChildren(el('div', 'tq-play',
       el('div', '',
-        el('div', 'tq-line', el('div', '', el('b', '', `Round ${state.round + 1} of ${state.ladder.length}`), `: ${about}`), el('div', '', 'Your points ', score)),
+        el('div', 'tq-line', el('div', 'tq-about', el('b', '', `Round ${state.round + 1} of ${state.ladder.length}`), `: ${about}`), el('div', '', 'Your points ', score), pause),
         ladder),
       el('div', state.q.length > 80 ? 'tq-ask long' : 'tq-ask',
         el('div', '', el('div', 'tq-title', el('h1', '', state.q)), verdict),
@@ -129,7 +149,7 @@ function createView({ root, me, room, send }) {
     answers.forEach((node, n) => {
       const mine = own.pick === n;
       const cut = asking && own.hidden.includes(n);
-      node.disabled = !asking || cut || me === null;
+      node.disabled = !asking || cut || me === null || state.paused;
       node.setAttribute('aria-pressed', String(mine));
       node.classList.toggle('cut', cut);
       node.classList.toggle('right', !asking && n === state.right);
@@ -138,13 +158,13 @@ function createView({ root, me, room, send }) {
 
     const people = room.players;
     const others = state.answered.filter((id) => id !== me).length;
-    fifty.disabled = own.fifty;
+    fifty.disabled = own.fifty || state.paused;
     fifty.textContent = own.fifty ? '50:50 used' : '50:50';
-    ask.disabled = own.ask || others < Math.max(1, Math.min(3, people.length - 1));
+    ask.disabled = own.ask || state.paused || others < Math.max(1, Math.min(3, people.length - 1));
     ask.textContent = own.ask ? 'Team asked' : 'Ask the team';
     shown.jokers.hidden = !asking;
     const active = people.filter((p) => p.online);
-    now.hidden = me === null || room.host !== me || !active.every((p) => state.answered.includes(p.id));
+    now.hidden = me === null || state.paused || room.host !== me || !active.every((p) => state.answered.includes(p.id));
 
     const inside = asking ? state.answered : state.winners;
     const count = people.filter((p) => inside.includes(p.id)).length;
@@ -168,7 +188,7 @@ function createView({ root, me, room, send }) {
   }
 
   function pick(n) {
-    if (me === null || state?.phase !== 'question' || own.hidden.includes(n) || own.pick === n) return;
+    if (me === null || state?.phase !== 'question' || state.paused || own.hidden.includes(n) || own.pick === n) return;
     own.pick = n; // shown at once, the server confirms it
     paint();
     send({ pick: n });
@@ -177,7 +197,7 @@ function createView({ root, me, room, send }) {
   function tick() {
     if (!shown) return;
     if (state.phase !== 'question') return shown.clock.set('Time', 0, false);
-    const left = Math.max(0, ends - performance.now());
+    const left = state.paused ? state.ms : Math.max(0, ends - performance.now());
     const seconds = Math.ceil(left / 1000);
     shown.clock.set(String(seconds), Math.ceil((left / 1000 / state.total) * SEGMENTS), seconds <= HOT_SECONDS);
   }
@@ -203,12 +223,12 @@ function createView({ root, me, room, send }) {
     const mine = rows.find((r) => r.me);
     const next = state.ladder[state.round + 1];
     const title = !final ? `Standings after round ${state.round + 1}`
-      : best.length > 3 ? `${best.length} players share the win` : best.length > 1 ? `${best.map((r) => r.name).join(' and ')} share the win`
+      : best.length > 3 ? `${best.length} players share the win` : best.length > 1 ? `${new Intl.ListFormat('en-GB').format(best.map((r) => r.name))} share the win`
         : mine?.rank === 1 ? 'You win the quiz' : `${best[0].name} wins the quiz`;
     const sub = [mine && `You are in place ${mine.rank} of ${rows.length}.`, !final && `The next question is worth ${next} points.`].filter(Boolean).join(' ');
 
     const list = final ? rows.slice(3) : rows;
-    const board = el('div', 'tq-board', el('div', '', el('div', 'tq-title', el('h1', '', title)), el('p', '', sub)));
+    const board = el('div', 'tq-board', el('div', 'tq-head', el('div', '', el('div', 'tq-title', el('h1', '', title)), el('p', '', sub)), pause));
     if (final) board.append(drawPodium(rows));
     const table = el('ol', 'tq-rows', ...list.map((r) => el('li', r.me ? 'me' : '',
       el('b', 'rank', String(r.rank)), el('span', '', r.name), el('small', '', r.gain ? `+${r.gain}` : ''), el('b', 'score', String(r.score)))));

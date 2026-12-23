@@ -38,14 +38,15 @@ export class TeamQuiz {
 
   stepMs = STEP_MS;
 
-  constructor({ players, options, broadcast, sendTo, finish, bank = sharedBank, random = Math.random }) {
-    Object.assign(this, { players, options, broadcast, sendTo, finish, bank, random });
+  constructor({ players, isHost = () => false, options, broadcast, sendTo, finish, bank = sharedBank, random = Math.random }) {
+    Object.assign(this, { players, isHost, options, broadcast, sendTo, finish, bank, random });
     this.ladder = LADDERS[options.rounds];
     this.questions = bank.draw(this.ladder.map((_, i) => levelOf(i, options.rounds)), { ownFirst: options.questions === 'Ours first' });
     this.scores = new Map();
     this.jokers = new Map(); // player id => { fifty: used, ask: used }
     this.gone = new Set();
     this.round = -1;
+    this.paused = false;
     this.#ask();
   }
 
@@ -87,6 +88,7 @@ export class TeamQuiz {
   }
 
   step() {
+    if (this.paused) return;
     this.msLeft -= STEP_MS;
     if (this.phase === 'question') {
       this.#moveBots();
@@ -109,6 +111,7 @@ export class TeamQuiz {
       k: 'state',
       phase: this.phase,
       ms: Math.max(0, this.msLeft),
+      paused: this.paused,
       total: this.options.seconds,
       round: this.round,
       ladder: this.ladder,
@@ -137,12 +140,21 @@ export class TeamQuiz {
   // ---- what players do
 
   onInput(id, input) {
-    if (this.phase !== 'question') return;
+    if (typeof input.pause === 'boolean') return this.#pause(id, input.pause);
+    if (this.phase !== 'question' || this.paused) return;
     if (!this.scores.has(id)) this.scores.set(id, 0);
     if (Number.isInteger(input.pick)) this.#answer(id, input.pick);
     else if (input.joker === 'fifty') this.#fifty(id);
     else if (input.joker === 'ask') this.#askTeam(id);
     else if (input.show === true && this.#allAnswered()) this.#reveal();
+  }
+
+  // Stops the clock in any phase until the host goes on. Nobody can answer
+  // meanwhile, so a pause gives no one an advantage.
+  #pause(id, paused) {
+    if (!this.isHost(id) || paused === this.paused) return;
+    this.paused = paused;
+    this.broadcast(this.#state());
   }
 
   // The last choice before the clock stops counts.

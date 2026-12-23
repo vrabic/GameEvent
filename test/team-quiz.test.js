@@ -17,6 +17,7 @@ function quiz(count, options = {}, bank = new QuestionBank()) {
   const t = { people, all, single, standings: null };
   t.game = new TeamQuiz({
     players: () => people,
+    isHost: (id) => id === 1,
     options: TeamQuiz.cleanOptions(options),
     broadcast: (m) => all.push(structuredClone(m)),
     sendTo: (id, m) => single.push({ id, ...structuredClone(m) }),
@@ -104,9 +105,35 @@ test('the answer is shown early only when everybody has answered', () => {
   assert.equal(t.game.phase, 'reveal');
 });
 
+test('only the host can pause, and the clock and answers stand still', () => {
+  const t = quiz(2);
+  for (let i = 0; i < 50; i++) t.game.step();
+  t.game.onInput(2, { pause: true });
+  assert.equal(t.game.paused, false);
+  t.game.onInput(1, { pause: true });
+  const { ms, paused } = t.state();
+  assert.deepEqual({ ms, paused }, { ms: 20_000, paused: true });
+  for (let i = 0; i < 1000; i++) t.game.step();
+  t.game.onInput(2, { pick: t.game.right });
+  t.game.onInput(2, { joker: 'fifty' });
+  assert.equal(t.game.phase, 'question');
+  assert.equal(t.game.picks.size + t.game.hidden.size, 0);
+  t.game.onInput(1, { pause: false });
+  assert.equal(t.state().ms, 20_000);
+  for (const phase of ['reveal', 'board']) {
+    t.until(phase);
+    t.game.onInput(1, { pause: true });
+    for (let i = 0; i < 1000; i++) t.game.step();
+    assert.equal(t.game.phase, phase);
+    t.game.onInput(1, { pause: false });
+  }
+  t.until('question');
+  assert.equal(t.game.round, 1);
+});
+
 test('garbage input changes nothing', () => {
   const t = quiz(2);
-  for (const input of [{}, { pick: 4 }, { pick: -1 }, { pick: '1' }, { pick: 1.5 }, { joker: 'x' }, { joker: {} }, { show: 1 }]) t.game.onInput(1, input);
+  for (const input of [{}, { pick: 4 }, { pick: -1 }, { pick: '1' }, { pick: 1.5 }, { joker: 'x' }, { joker: {} }, { show: 1 }, { pause: 1 }]) t.game.onInput(1, input);
   assert.equal(t.game.picks.size, 0);
   assert.equal(t.single.length, 0);
 });
