@@ -290,7 +290,7 @@ function createView({ root, me, room: firstRoom, send }) {
       draw: drawing ? 'Draw this, no letters or numbers' : knows ? 'You got it' : `What is ${nameOf(state.drawer)} drawing?`,
       reveal: 'Time to look at it together',
     }[phase];
-    round.textContent = state.turns > 1 ? `Round ${state.turn} of ${state.turns}` : 'Ink Hunch';
+    round.textContent = state.turns > 1 ? `Round ${state.turn} of ${state.turns}` : '';
 
     const letters = secret.word ?? state.word ?? '';
     word.replaceChildren(...letters.split(' ').filter(Boolean).map((part) => {
