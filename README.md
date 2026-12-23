@@ -27,7 +27,25 @@ the whole link when it starts; only people who have it can add questions.
 | --- | --- | --- |
 | `DATA_DIR` | folder for the questions and the key, keep it across updates | `data` |
 | `QUIZ_KEY` | your own key, at least 12 characters | made up once and kept |
+| `PUBLIC_URL` | address people open, for the links in the log | `http://localhost:PORT` |
 | `TRIVIA` | `off` to never contact the Open Trivia Database | on |
+
+## Hosting
+
+Every change on `main` that passes the tests is published as the container image
+`ghcr.io/vrabic/gameevent:latest`. Set `PUBLIC_URL` in `docker-compose.yml`, then:
+
+```sh
+docker compose up -d
+docker compose logs     # shows the link for handing in quiz questions
+docker compose pull && docker compose up -d     # update, ends running games
+```
+
+The portal then answers on port 8480. Put a reverse proxy with HTTPS in front of
+it that passes WebSockets on (`Upgrade` and `Connection` headers). The questions
+and the key are in the volume `data`.
+
+Running it on a Synology, step by step in German: [docs/synology.md](docs/synology.md).
 
 ## How it is built
 
