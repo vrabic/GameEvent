@@ -9,7 +9,9 @@ npm start        # http://localhost:3000, or set PORT
 npm test
 ```
 
-Needs Node 22 or newer. `npm run dev` restarts the server after changes.
+Needs Node 22 or newer. `npm run dev` restarts the server after changes,
+`npm run load-test` fills a room with 20 connections and measures the timing, and
+`npm run preview` builds a version without a server, with bots as opponents.
 
 ## How it is built
 
