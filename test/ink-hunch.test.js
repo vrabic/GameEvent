@@ -4,20 +4,22 @@ import { InkHunch } from '../src/games/ink-hunch/game.js';
 import { judge, mask } from '../src/games/ink-hunch/guess.js';
 import * as rules from '../src/games/ink-hunch/picture.js';
 import * as screen from '../public/games/ink-hunch/raster.js';
+import { drawings } from '../src/games/ink-hunch/drawings.js';
+import { planDrawing } from '../src/games/ink-hunch/bots.js';
 import { words } from '../src/games/ink-hunch/words.js';
 
 const { Picture, WIDTH } = rules;
 const { Raster } = screen;
 
 // A match with a record of every message each player received.
-function match(count, options = {}) {
+function match(count, options = {}, bots = []) {
   const m = { here: Array.from({ length: count }, (_, i) => i + 1), inbox: new Map(), screens: ['screen-1'], standings: null };
   const deliver = (id, message) => {
     if (!m.inbox.has(id)) m.inbox.set(id, []);
     if (m.here.includes(id) || m.screens.includes(id)) m.inbox.get(id).push(structuredClone(message));
   };
   m.game = new InkHunch({
-    players: () => m.here.map((id) => ({ id, name: `P${id}`, color: id, bot: false })),
+    players: () => m.here.map((id) => ({ id, name: `P${id}`, color: id, bot: bots.includes(id) })),
     options: { ...InkHunch.defaults, ...options },
     broadcast: (message) => [...m.here, ...m.screens].forEach((id) => deliver(id, message)),
     sendTo: deliver,
@@ -255,4 +257,41 @@ test('live drawing, and catching up from the stored strokes, give the same pixel
   const late = new Raster();
   late.replace(structuredClone(picture.strokes));
   assert.deepEqual([...late.pixels], before);
+});
+
+test('bots draw words from the list, finished in good time and as designed', () => {
+  for (const [word, strokes] of Object.entries(drawings)) {
+    assert.ok(words.includes(word), word);
+    const plan = planDrawing(word, 270);
+    assert.ok(plan.length <= 300, `${word} takes ${plan.length} steps`);
+    const drawn = new Picture();
+    for (const move of plan.flat()) assert.ok(drawn.apply(move)?.op, word);
+    const [live, wanted] = [new Raster(), new Raster()];
+    live.replace(drawn.strokes);
+    wanted.replace(strokes);
+    assert.ok(live.pixels.filter((c, i) => c !== wanted.pixels[i]).length < 600, word);
+  }
+});
+
+test('one person can play against bots', () => {
+  const m = match(8, {}, [2, 3, 4, 5, 6, 7, 8]);
+  assert.equal(m.game.drawer, 1);
+  m.choose('camel');
+  m.steps(200);
+  assert.ok(!m.inbox.get(1).some((x) => x.k === 'say')); // the sheet is still empty
+  m.game.onInput(1, { op: 'start', c: 0, w: 1, p: [5, 5] });
+  m.until('reveal');
+  assert.ok(m.inbox.get(1).some((x) => x.k === 'say'));
+  const seen = new Set();
+  while (!m.standings) {
+    m.steps(1);
+    if (m.game.phase === 'draw' && m.game.drawer !== 1) {
+      seen.add(m.game.word);
+      if (m.game.ticksLeft === 100) assert.ok(m.game.picture.strokes.length > 1);
+      // The person is not told what the bot draws.
+      assert.ok(!JSON.stringify(m.inbox.get(1).filter((x) => x.k !== 'state').at(-1) ?? '').includes(m.game.word));
+    }
+  }
+  assert.equal(seen.size, 7);
+  assert.equal(m.standings.length, 8);
 });

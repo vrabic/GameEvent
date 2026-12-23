@@ -1,3 +1,4 @@
+import { drawable, planDrawing, planGuesses } from './bots.js';
 import { judge, mask } from './guess.js';
 import { Picture } from './picture.js';
 import { words } from './words.js';
@@ -8,6 +9,7 @@ const CHOOSE_TICKS = ticks(15);
 const REVEAL_TICKS = ticks(6);
 const ALONE_TICKS = ticks(60); // wait this long for a second person
 const ABSENT_TICKS = ticks(8); // a drawer who only reloads the page may go on
+const BOT_CHOOSE_TICKS = ticks(2);
 const CHOICES = 3;
 const MAX_GUESS_LENGTH = 40;
 const GUESS_BURST = 4;
@@ -29,7 +31,7 @@ export class InkHunch {
   static id = 'ink-hunch';
   static title = 'Ink Hunch';
   static minPlayers = 2;
-  static bots = false;
+  static bots = true;
   static defaults = { turns: 1, seconds: 60 };
 
   static cleanOptions(options) {
@@ -40,7 +42,8 @@ export class InkHunch {
   stepMs = STEP_MS;
 
   constructor({ players, options, broadcast, sendTo, finish, random = Math.random }) {
-    this.people = () => players().map((p) => p.id);
+    this.people = () => players().map((p) => p.id); // bots included
+    this.isBot = (id) => players().some((p) => p.id === id && p.bot);
     this.options = options;
     this.broadcast = broadcast;
     this.sendTo = sendTo;
@@ -76,17 +79,18 @@ export class InkHunch {
     this.drawer = next;
     this.turn = taken(next) + 1;
     this.turnsTaken.set(next, this.turn);
-    this.choices = this.#drawWords();
+    this.choices = this.#drawWords(this.isBot(next) ? drawable : words);
     this.#enter('choose', CHOOSE_TICKS, true);
     this.sendTo(this.drawer, { k: 'secret', choices: this.choices });
   }
 
-  #drawWords() {
-    const free = words.filter((word) => !this.usedWords.has(word));
-    const pool = free.length >= CHOICES ? free : [...words];
+  #drawWords(list) {
+    const free = list.filter((word) => !this.usedWords.has(word));
+    const pool = free.length >= CHOICES ? free : [...list];
     const picked = [];
     while (picked.length < CHOICES) picked.push(...pool.splice(Math.floor(this.random() * pool.length), 1));
-    for (const word of picked) this.usedWords.add(word);
+    // A bot takes the first one, and its drawings are few.
+    for (const word of list === words ? picked : picked.slice(0, 1)) this.usedWords.add(word);
     return picked;
   }
 
@@ -95,6 +99,12 @@ export class InkHunch {
     // Short words give nothing away, long ones up to three letters.
     const letters = word.replaceAll(' ', '').length;
     this.hints = letters < 4 ? 0 : Math.min(3, Math.floor(letters / 3));
+    const total = ticks(this.options.seconds);
+    this.inkTicks = 0;
+    this.botDrawing = this.isBot(this.drawer) ? planDrawing(word, total * 0.6) : null;
+    this.botGuesses = new Map(this.people()
+      .filter((id) => id !== this.drawer && this.isBot(id))
+      .map((id) => [id, planGuesses(word, total, this.random)]));
     this.sendTo(this.drawer, { k: 'secret', word });
     this.#enter('draw', ticks(this.options.seconds));
   }
@@ -133,11 +143,25 @@ export class InkHunch {
     const drawerGone = this.absent > ABSENT_TICKS;
     if (this.phase === 'choose') {
       if (drawerGone) this.#nextTurn();
-      else if (this.ticksLeft <= 0) this.#startDrawing(this.choices[0]);
+      else if (this.ticksLeft <= 0 || (this.isBot(this.drawer) && this.ticksLeft <= CHOOSE_TICKS - BOT_CHOOSE_TICKS)) {
+        this.#startDrawing(this.choices[0]);
+      }
       return;
     }
     if (this.ticksLeft <= 0 || drawerGone || this.#everyoneSolved(people)) return this.#reveal();
+    this.#moveBots();
     this.#giveHint();
+  }
+
+  #moveBots() {
+    for (const move of this.botDrawing?.shift() ?? []) this.#draw(move);
+    // Nobody guesses at an empty sheet.
+    if (!this.picture.strokes.length) return;
+    this.inkTicks++;
+    for (const [id, plan] of this.botGuesses) {
+      const guess = plan.get(this.inkTicks);
+      if (guess && !this.solved.has(id)) this.#onGuess(id, guess);
+    }
   }
 
   #everyoneSolved(people) {
@@ -202,11 +226,13 @@ export class InkHunch {
     if (typeof input.guess === 'string') return this.#onGuess(playerId, input.guess);
     if (playerId !== this.drawer) return;
     if (this.phase === 'choose' && this.choices.includes(input.choose)) return this.#startDrawing(input.choose);
-    if (this.phase === 'draw' && input.op) {
-      const done = this.picture.apply(input);
-      if (done === 'full') this.sendTo(playerId, { k: 'note', note: 'full' });
-      else if (done) this.broadcast({ k: 'ink', ...done });
-    }
+    if (this.phase === 'draw' && input.op) this.#draw(input);
+  }
+
+  #draw(input) {
+    const done = this.picture.apply(input);
+    if (done === 'full') this.sendTo(this.drawer, { k: 'note', note: 'full' });
+    else if (done) this.broadcast({ k: 'ink', ...done });
   }
 
   #onGuess(id, raw) {
