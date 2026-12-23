@@ -32,6 +32,7 @@ export class CometRun {
     this.random = random;
     this.round = 0;
     this.scores = new Map();
+    this.gone = new Set();
     this.#startRound();
   }
 
@@ -113,10 +114,10 @@ export class CometRun {
     this.broadcast({ k: 'over', ...this.lastOver, n: this.arena.tick, scores: Object.fromEntries(this.scores) });
   }
 
+  // Everyone who rode, also those whose connection is down right now.
   #standings() {
-    const present = new Set(this.players().map((p) => p.id));
     return [...this.scores]
-      .filter(([id]) => present.has(id))
+      .filter(([id]) => !this.gone.has(id))
       .map(([id, score]) => ({ id, score }))
       .sort((a, b) => b.score - a.score);
   }
@@ -142,9 +143,7 @@ export class CometRun {
 
   /** A player left for good. Their comet flies on straight until it crashes. */
   onPlayerRemoved(playerId) {
-    this.scores.delete(playerId);
-    // Keep the rider index stable; #endRound must still find a score entry.
-    if (this.riderIds.includes(playerId)) this.scores.set(playerId, 0);
+    this.gone.add(playerId);
   }
 }
 

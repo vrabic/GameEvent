@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game night</title>
+<meta name="theme-color" content="#16299e">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<p id="notice" role="status" hidden></p>
+
+<main id="home" hidden>
+  <form id="enter">
+    <h1>Game night</h1>
+    <p id="intro">Play together from anywhere. Everyone needs the same room code.</p>
+    <label for="nickname">Nickname</label>
+    <input id="nickname" maxlength="16" autocomplete="nickname" spellcheck="false" required>
+    <div id="with-code">
+      <label for="code">Room code</label>
+      <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button id="join" class="primary">Join the room</button>
+    </div>
+    <button id="create" type="button">Open a new room</button>
+    <p id="enter-error" class="error" role="alert"></p>
+  </form>
+  <div class="picture">
+    <svg viewBox="0 0 600 700" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Three comets racing across the sky and leaving trails of light">
+      <rect width="600" height="700" fill="#ffb3d9"/>
+      <circle cx="430" cy="560" r="250" fill="#f58fc3"/>
+      <circle cx="430" cy="560" r="170" fill="#d76aa3"/>
+      <g fill="none" stroke-linejoin="round" stroke-width="44">
+        <path d="M-40 610H250V390H120V210H330" stroke="#0c1350"/>
+        <path d="M640 640H400V470H500V300H410" stroke="#2340e8"/>
+        <path d="M180 -40V90H480V170" stroke="#c9301a"/>
+      </g>
+      <g fill="none" stroke-linejoin="round" stroke-width="10" stroke="#fff" opacity=".9">
+        <path d="M-40 610H250V390H120V210H330"/><path d="M640 640H400V470H500V300H410"/><path d="M180 -40V90H480V170"/>
+      </g>
+      <g id="heads">
+        <circle cx="345" cy="210" r="46" fill="#0c1350"/><circle cx="345" cy="210" r="24" fill="#fff"/>
+        <circle cx="398" cy="300" r="46" fill="#2340e8"/><circle cx="398" cy="300" r="24" fill="#fff"/>
+        <circle cx="480" cy="182" r="46" fill="#c9301a"/><circle cx="480" cy="182" r="24" fill="#fff"/>
+      </g>
+      <g fill="#fff"><path d="M70 90l8 22 22 8-22 8-8 22-8-22-22-8 22-8z"/><path d="M540 60l6 16 16 6-16 6-6 16-6-16-16-6 16-6z"/><path d="M330 560l7 19 19 7-19 7-7 19-7-19-19-7 19-7z"/></g>
+    </svg>
+  </div>
+</main>
+
+<main id="lobby" hidden>
+  <section class="side">
+    <div id="code-block">
+      <h2>Room code</h2>
+      <p id="room-code"></p>
+      <button id="copy-link" type="button">Copy invite link</button>
+    </div>
+    <div>
+      <label for="game">Game</label>
+      <select id="game"></select>
+      <p id="about"></p>
+    </div>
+    <div id="options"></div>
+    <div id="bots-block">
+      <label for="bots">Bots</label>
+      <div class="stepper">
+        <button id="fewer" type="button" aria-label="Remove a bot">−</button>
+        <output id="bots">0</output>
+        <button id="more" type="button" aria-label="Add a bot">+</button>
+      </div>
+    </div>
+    <div class="last">
+      <button id="start" class="dark" type="button">Start the game</button>
+      <p id="start-hint"></p>
+    </div>
+  </section>
+  <section class="people">
+    <div id="result" hidden>
+      <h2 id="result-title"></h2>
+      <ol id="ranking"></ol>
+      <p id="scoring"></p>
+    </div>
+    <h1 id="headcount"></h1>
+    <ul id="players"></ul>
+    <button id="leave-lobby" class="quiet" type="button">Leave the room</button>
+  </section>
+</main>
+
+<main id="match" hidden>
+  <header>
+    <strong id="match-title"></strong>
+    <span id="match-code"></span>
+    <button id="stop" type="button">End match</button>
+    <button id="leave-match" type="button">Leave</button>
+  </header>
+  <div id="stage"></div>
+</main>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>

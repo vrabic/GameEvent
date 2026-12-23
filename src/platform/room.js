@@ -250,6 +250,13 @@ export class Room {
     this.#run(this.game);
   }
 
+  /** The host breaks the match off; there is no ranking. */
+  stop() {
+    if (!this.game) return;
+    this.#stopGame();
+    this.#sendRoom();
+  }
+
   // People who are connected right now, and bots if the game can steer them.
   #present() {
     const { bots } = games.get(this.gameId);

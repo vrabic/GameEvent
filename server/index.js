@@ -12,6 +12,9 @@ const TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+  '.mp3': 'audio/mpeg',
 };
 const HEARTBEAT_MS = 20_000; // also keeps reverse proxies from closing quiet connections
 
