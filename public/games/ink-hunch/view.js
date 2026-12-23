@@ -1,11 +1,10 @@
 import { colorOf } from '../../palette.js';
-import { font } from './font.js';
 import { COLORS, HEIGHT, PENS, Raster, WIDTH } from './raster.js';
 import { style } from './style.js';
 
 const FLUSH_MS = 50; // strokes travel in batches, well below the message limit
 const MAX_BATCH = 200; // numbers per message, to stay under 2 KB
-const BLOCKS = 40; // the clock is a row of blocks
+const BLOCKS = 30; // the clock is a row of blocks
 const FILL = PENS.length; // the tool after the pens
 const RGB = COLORS.map(([, hex]) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
 const MAX_LINES = 120;
@@ -32,6 +31,7 @@ function createView({ root, me, room: firstRoom, send }) {
   let state = null;
   let endsAt = 0;
   let phaseSeconds = 60;
+  let litBlocks = -1;
   let color = 0;
   let tool = 1; // a pen, or FILL
 
@@ -49,12 +49,10 @@ function createView({ root, me, room: firstRoom, send }) {
 
   const stage = el('div', 'stage');
   const board = el('div', 'board window');
-  const title = el('h2', '', 'Untitled.ink');
   const clock = el('div', 'clock');
   const blocks = el('div', 'blocks');
-  const filled = el('div', 'filled');
   const seconds = el('b');
-  blocks.append(filled);
+  blocks.append(...Array.from({ length: BLOCKS }, () => el('i')));
   clock.append(blocks, seconds);
   const paper = el('div', 'sheet');
   const canvas = el('canvas');
@@ -65,7 +63,7 @@ function createView({ root, me, room: firstRoom, send }) {
   const card = el('div', 'card');
   const answer = el('div', 'answer');
   paper.append(canvas, card, answer);
-  board.append(title, clock, paper);
+  board.append(clock, paper);
   const tools = el('div', 'tools');
   stage.append(board, tools);
 
@@ -82,7 +80,7 @@ function createView({ root, me, room: firstRoom, send }) {
   talk.append(el('h2', '', 'Guesses'), lines, form);
 
   game.append(top, crew, stage, talk);
-  root.append(el('style', '', font + style), game);
+  root.append(el('style', '', style), game);
 
   const sheet = new Raster();
   const context = canvas.getContext('2d');
@@ -281,7 +279,6 @@ function createView({ root, me, room: firstRoom, send }) {
     const knows = drawing || state.solved.includes(me);
     const { phase } = state;
     stage.classList.toggle('drawer', drawing && phase === 'draw');
-    title.textContent = state.drawer === null ? 'Untitled.ink' : `${nameOf(state.drawer)}.ink`;
     tools.hidden = !(drawing && phase === 'draw');
     status.textContent = {
       alone: 'Waiting for company',
@@ -293,7 +290,7 @@ function createView({ root, me, room: firstRoom, send }) {
 
     word.replaceChildren(...(phase === 'draw' || phase === 'reveal' ? state.word : '').split(' ').filter(Boolean).map((part) => {
       const group = el('span');
-      group.append(...[...part].map((letter) => el('i', '', letter === '_' ? '\u00a0' : letter)));
+      group.append(...[...part].map((letter) => letter === '_' ? el('i') : el('i', 'shown', letter)));
       return group;
     }));
     word.setAttribute('role', 'img');
@@ -357,7 +354,11 @@ function createView({ root, me, room: firstRoom, send }) {
     if (dirty) paint();
     if (!state) return;
     const left = Math.max(0, endsAt - performance.now()) / 1000;
-    filled.style.width = `${(Math.ceil(Math.min(1, left / phaseSeconds) * BLOCKS) / BLOCKS) * 100}%`;
+    const lit = Math.ceil((left / phaseSeconds) * BLOCKS);
+    if (lit !== litBlocks) {
+      litBlocks = lit;
+      [...blocks.children].forEach((block, i) => block.classList.toggle('on', i < lit));
+    }
     const text = String(Math.ceil(left));
     if (seconds.textContent !== text) seconds.textContent = text;
     clock.classList.toggle('late', state.phase === 'draw' && left <= 10);
