@@ -12,6 +12,7 @@ const FOLLOW_CELL = 17;
 const SWIPE = 22;
 const BURST_MS = 450;
 const POPUP_MS = 900;
+const CRASH_NOTE_MS = 2500;
 
 // The room's colours, with bands from the 13th seat on: easier to tell apart.
 const skin = (seat) => ({ color: colorOf(seat), banded: seat % 24 >= 12 });
@@ -31,9 +32,12 @@ const ordinal = (n) => {
 const points = (n) => `${n} ${n === 1 ? 'point' : 'points'}`;
 
 export const view = {
-  about: 'Everyone shares one arena. Collect orbs to grow and make the others run into you. If you crash, you are back three seconds later.',
-  scoring: 'One point for an orb, five for a golden one and five when someone crashes into you.',
-  options: [{ key: 'minutes', label: 'Minutes', values: [2, 3, 5] }],
+  about: 'Everyone shares one arena. Collect orbs to grow and make the others run into you. The host decides what a crash means, or leaves it to chance: you are out and the last snake wins the round, or you come back three seconds later.',
+  scoring: 'With knockout rounds: one point for every snake you outlast, one more if it crashed into you, three for the last snake. With comebacks: one point for an orb, five for a golden one, five when someone crashes into you.',
+  options: [
+    { key: 'crash', label: 'If you crash', values: ['Random', 'You are out', 'You come back'] },
+    { key: 'minutes', label: 'Minutes', values: [2, 3, 5] },
+  ],
   createView,
 };
 
@@ -44,7 +48,7 @@ function createView({ root, me, room, send }) {
     <style>${styles}</style>
     <div class="snake">
       <div class="snake-hud">
-        <p class="snake-clock"></p><p class="snake-mine"></p><p class="snake-place"></p>
+        <p class="snake-clock"></p><p class="snake-mine"></p><p class="snake-place"></p><p class="snake-status"></p>
       </div>
       <div class="snake-stage">
         <canvas></canvas>
@@ -53,8 +57,8 @@ function createView({ root, me, room, send }) {
       <ol class="snake-board"></ol>
     </div>`;
   const $ = (name) => root.querySelector(name);
-  const [clock, mine, place, stage, canvas, message, board] = [
-    '.snake-clock', '.snake-mine', '.snake-place', '.snake-stage', 'canvas', '.snake-message', '.snake-board'].map($);
+  const [clock, mine, place, status, stage, canvas, message, board] = [
+    '.snake-clock', '.snake-mine', '.snake-place', '.snake-status', '.snake-stage', 'canvas', '.snake-message', '.snake-board'].map($);
   const ctx = canvas.getContext('2d');
 
   let people = new Map();
@@ -63,6 +67,7 @@ function createView({ root, me, room, send }) {
   let tickedAt = 0;
   let heading = null; // my latest key, so the eyes react before the server does
   let crash = null; // { text, at } while I am out
+  let watching = null; // whose snake the camera follows while I am out
   let effects = [];
   let camera = null;
   let ground = null;
@@ -76,7 +81,7 @@ function createView({ root, me, room, send }) {
     if (msg.k === 'sync') {
       model = createModel(msg);
       before = new Map();
-      ground = camera = heading = crash = null;
+      ground = camera = heading = crash = watching = null;
       effects = [];
     } else if (msg.k === 'tick' && model) {
       const was = model.snakes.get(me)?.score ?? 0;
@@ -108,6 +113,7 @@ function createView({ root, me, room, send }) {
         snake: `You ran into ${nameOf(by)}`,
       }[how];
       crash = { text, at: performance.now() };
+      watching = by;
     }
   }
 
@@ -124,7 +130,9 @@ function createView({ root, me, room, send }) {
   function refresh() {
     if (!model) return;
     const left = model.phase === 'countdown' ? null : model.secondsLeft;
-    clock.textContent = left === null ? 'Get ready' : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    if (left === null) clock.textContent = 'Get ready';
+    else if (model.knockout && left === 0) clock.textContent = 'Last round';
+    else clock.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
     clock.toggleAttribute('data-hurry', left !== null && left <= 15);
 
     const ranking = model.standings ?? [...model.snakes.values()].sort((a, b) => b.score - a.score);
@@ -135,8 +143,25 @@ function createView({ root, me, room, send }) {
       mine.textContent = points(score);
       place.textContent = score ? `${ordinal(rank)} of ${ranking.length}` : '';
     }
+    showStatus();
     showBoard(ranking);
     showMessage(ranking);
+  }
+
+  const isIn = (id) => Boolean(model.snakes.get(id)?.body.length);
+
+  // Knockout only: who is still in, and what the walls are doing.
+  function showStatus() {
+    if (!model.knockout) return;
+    const count = [...model.snakes.keys()].filter(isIn).length;
+    const parts = [`Round ${model.round}`];
+    if (model.phase === 'playing') {
+      if (me !== null && !isIn(me)) parts.push(crash ? 'You are out' : 'You join next round');
+      parts.push(`${count} left`);
+      if (model.inset) parts.push('Walls closing in');
+    }
+    status.textContent = parts.join(' · ');
+    status.toggleAttribute('data-alert', model.phase === 'playing' && model.inset > 0);
   }
 
   function row(s, rank) {
@@ -144,6 +169,7 @@ function createView({ root, me, room, send }) {
     li.className = 'snake-row';
     li.toggleAttribute('data-me', s.id === me);
     li.toggleAttribute('data-away', people.get(s.id)?.online === false);
+    li.toggleAttribute('data-out', model.knockout && model.phase === 'playing' && !isIn(s.id));
     const swatch = document.createElement('i');
     const { color, banded } = skinOf(s.id);
     swatch.className = 'snake-skin';
@@ -159,7 +185,7 @@ function createView({ root, me, room, send }) {
   }
 
   function showBoard(ranking) {
-    const key = ranking.map((s) => `${s.id}:${s.score}`).join();
+    const key = ranking.map((s) => `${s.id}:${s.score}:${isIn(s.id)}`).join();
     if (key === boardKey) return;
     boardKey = key;
     board.replaceChildren(...ranking.map((s, i) => row(s, i + 1)));
@@ -172,11 +198,18 @@ function createView({ root, me, room, send }) {
       title = String(Math.max(1, model.secondsLeft));
       if (me === null) text = 'Get ready';
       else text = matchMedia('(pointer: coarse)').matches ? 'Swipe to steer' : 'Steer with the arrow keys or WASD';
+      text = `${model.knockout ? 'One crash and you are out' : 'Crash and you come back'}. ${text}.`;
+    } else if (model.phase === 'over' && model.knockout) {
+      if (model.winner === null) title = 'Nobody survived';
+      else title = model.winner === me ? 'You win the round' : `${nameOf(model.winner)} wins the round`;
+      text = model.secondsLeft > 0 ? 'Next round in a moment' : 'That was the last round';
     } else if (model.phase === 'over') {
       const top = ranking.filter((s) => s.score === ranking[0]?.score);
       title = "Time's up";
       if (top.length === 1) text = top[0].id === me ? 'You win!' : `${nameOf(top[0].id)} wins`;
       else text = "It's a tie";
+    } else if (crash && model.knockout) {
+      if (performance.now() - crash.at < CRASH_NOTE_MS) [title, text] = [crash.text, 'You are out'];
     } else if (crash) {
       const seconds = Math.ceil(model.respawnSeconds - (performance.now() - crash.at) / 1000);
       title = crash.text;
@@ -232,6 +265,16 @@ function createView({ root, me, room, send }) {
     for (const e of effects) if (e.text) drawPopup(e, (now - e.from) / POPUP_MS, cell);
   }
 
+  // In a knockout, follow another snake once I am out: whoever stopped me, then the leader.
+  function watch() {
+    if (!model.knockout) return null;
+    if (!isIn(watching)) {
+      const living = [...model.snakes.values()].filter((s) => s.body.length);
+      watching = living.sort((a, b) => b.body.length - a.body.length)[0]?.id ?? null;
+    }
+    return watching;
+  }
+
   // Shows the whole arena if it fits, otherwise the part around my snake.
   function look(w, h, t) {
     const fit = Math.min(w / (model.width + 0.8), h / (model.height + 1.2));
@@ -239,8 +282,8 @@ function createView({ root, me, room, send }) {
       return { cell: fit, x: (w - fit * model.width) / 2, y: Math.min(fit * 0.4, h - fit * model.height) };
     }
     const cell = FOLLOW_CELL;
-    const mySnake = model.snakes.get(me);
-    const target = mySnake?.body.length ? headOf(mySnake, t) : camera ?? [model.width / 2, model.height / 2];
+    const followed = model.snakes.get(isIn(me) ? me : watch());
+    const target = followed ? headOf(followed, t) : camera ?? [model.width / 2, model.height / 2];
     camera = camera ? between(camera, target, calm.matches ? 1 : 0.18) : target;
     const slide = (size, cells, center) => {
       const full = cells * cell;
@@ -283,12 +326,22 @@ function createView({ root, me, room, send }) {
     ctx.fillStyle = '#0a3c50'; // the slab's front edge gives the arena depth
     ctx.fillRect(-0.12, height, width + 0.24, 0.55);
     ctx.drawImage(ground.image, 0, 0, ground.image.width / scale, ground.image.height / scale);
-    ctx.lineJoin = 'round';
-    for (const [w, color] of [[0.7, '#45c1f526'], [0.36, '#45c1f54d'], [0.14, '#bfeeff']]) {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = w;
-      ctx.strokeRect(0, 0, width, height);
+    // Closed walls stay visible as a dark, warm rim around what is left.
+    const inset = Math.min(model.inset, width / 2, height / 2);
+    if (inset) {
+      ctx.fillStyle = '#2a120bd9';
+      ctx.beginPath();
+      ctx.rect(0, 0, width, height);
+      ctx.rect(inset, inset, width - 2 * inset, height - 2 * inset);
+      ctx.fill('evenodd');
     }
+    ctx.lineJoin = 'round';
+    const wall = inset ? ['#f1824333', '#f1824366', '#ffd9c2'] : ['#45c1f526', '#45c1f54d', '#bfeeff'];
+    [0.7, 0.36, 0.14].forEach((w, i) => {
+      ctx.strokeStyle = wall[i];
+      ctx.lineWidth = w;
+      ctx.strokeRect(inset, inset, width - 2 * inset, height - 2 * inset);
+    });
   }
 
   function drawFood(at, kind, now) {

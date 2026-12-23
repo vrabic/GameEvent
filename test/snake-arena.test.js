@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SnakeArena, POINTS, TICKS_PER_SECOND } from '../src/games/snake-arena/arena.js';
+import { SnakeArena, POINTS, KNOCKOUT_POINTS, TICKS_PER_SECOND } from '../src/games/snake-arena/arena.js';
 import { createModel, applyDelta } from '../public/games/snake-arena/model.js';
 import { chooseTurn } from '../src/games/snake-arena/bots.js';
 import { SnakeArenaGame } from '../src/games/snake-arena/game.js';
@@ -16,13 +16,15 @@ function seeded(seed) {
 }
 
 // A running 20x20 game without food, with snakes placed by hand (head first).
-function arena(snakes) {
+function arena(snakes, options) {
   const game = new SnakeArena({
+    ...options,
     players: Object.keys(snakes).map((id) => ({ id })),
     width: 20, height: 20, random: seeded(1),
   });
   game.phase = 'playing';
   game.phaseTicks = 1000;
+  game.starters = game.snakes.size;
   game.food.clear();
   game.refillFood = () => {};
   for (const [id, { dir, cells }] of Object.entries(snakes)) {
@@ -100,11 +102,60 @@ test('following a tail that moves away is safe', () => {
   assert.deepEqual(crashes(game.tick()), []);
 });
 
-test('20 bots play a full round and the browser copy never drifts', () => {
+test('knockout: a crash is final, and outlasting others scores', () => {
+  const game = arena({
+    a: { dir: 'right', cells: [[4, 5], [3, 5], [2, 5]] },
+    b: { dir: 'up', cells: [[5, 4], [5, 5], [5, 6], [5, 7]] },
+    c: { dir: 'right', cells: [[8, 15], [7, 15]] },
+  }, { knockout: true });
+  assert.deepEqual(crashes(game.tick()), [['a', 'snake', 'b']]);
+  const score = (id) => game.snakes.get(id).score;
+  assert.deepEqual(['a', 'b', 'c'].map(score), [0, KNOCKOUT_POINTS.outlast + KNOCKOUT_POINTS.knockout, KNOCKOUT_POINTS.outlast]);
+  let last;
+  while (game.phase !== 'over') last = game.tick(); // b reaches the top wall first
+  assert.equal(game.snakes.get('a').alive, false);
+  assert.equal(last.winner, 'c');
+  assert.equal(score('c'), 2 * KNOCKOUT_POINTS.outlast + KNOCKOUT_POINTS.last);
+});
+
+test('knockout: nobody wins if the last snakes crash together', () => {
+  const game = arena({
+    a: { dir: 'right', cells: [[4, 5], [3, 5]] },
+    b: { dir: 'left', cells: [[6, 5], [7, 5]] },
+  }, { knockout: true });
+  assert.equal(game.tick().winner, null);
+  assert.equal(game.phase, 'over');
+});
+
+test('knockout: the walls close in, take the food and end every round', () => {
+  const game = arena({
+    a: { dir: 'right', cells: [[4, 0], [3, 0]] },
+    b: { dir: 'right', cells: [[4, 10], [3, 10]] },
+  }, { knockout: true, closeAfterSeconds: 0 });
+  game.setFood(game.cell(9, 0), 'food');
+  const delta = game.tick();
+  assert.equal(delta.inset, 1);
+  assert.deepEqual(crashes(delta), [['a', 'wall', null]]);
+  assert.equal(game.food.has(game.cell(9, 0)), false);
+
+  // Snakes that only go round in circles cannot stall a round for ever.
+  const circles = new SnakeArena({ players: [{ id: 1 }, { id: 2 }], random: seeded(3), knockout: true });
+  let ticks = 0;
+  while (circles.phase !== 'over' && ticks < 2000) {
+    if (ticks % 2 === 0) {
+      for (const { id, dir } of circles.snakes.values()) circles.turn(id, { up: 'right', right: 'down', down: 'left', left: 'up' }[dir]);
+    }
+    circles.tick();
+    ticks += 1;
+  }
+  assert.equal(circles.phase, 'over');
+});
+
+for (const knockout of [false, true]) test(`20 bots play a full round and the browser copy never drifts${knockout ? ' (knockout)' : ''}`, () => {
   for (const seed of [1, 2, 3]) {
     const random = seeded(seed);
     const players = Array.from({ length: 20 }, (_, i) => ({ id: `p${i}` }));
-    const game = new SnakeArena({ players, random, roundSeconds: 60 });
+    const game = new SnakeArena({ players, random, roundSeconds: 60, knockout });
     const model = createModel(JSON.parse(JSON.stringify(game.state())));
     let ticks = 0;
     while (game.phase !== 'over') {
@@ -112,9 +163,9 @@ test('20 bots play a full round and the browser copy never drifts', () => {
         const dir = chooseTurn(game, id);
         if (dir) game.turn(id, dir);
       }
-      if (ticks === 200) game.removePlayer('p3');
-      if (ticks === 210) game.addPlayer('late');
-      if (ticks === 220) {
+      if (ticks === 100) game.removePlayer('p3');
+      if (ticks === 105) game.addPlayer('late');
+      if (ticks === 110) {
         game.addPlayer('blink');
         game.removePlayer('blink');
       }
@@ -125,17 +176,18 @@ test('20 bots play a full round and the browser copy never drifts', () => {
         [...model.snakes.values()].sort((a, b) => a.id.localeCompare(b.id)),
         expected.snakes.sort((a, b) => a.id.localeCompare(b.id)),
       );
+      assert.equal(model.inset, game.inset);
       const cells = expected.snakes.flatMap((s) => s.body);
       assert.equal(new Set(cells).size, cells.length, 'no two snakes share a cell');
       ticks += 1;
     }
-    assert.equal(ticks, 63 * TICKS_PER_SECOND);
+    if (!knockout) assert.equal(ticks, 63 * TICKS_PER_SECOND);
     assert.equal(model.standings.length, 20);
     assert.ok(model.standings[0].score > 0);
   }
 });
 
-function match(players, options = { minutes: 2 }) {
+function match(players, options = { crash: 'You come back', minutes: 2 }) {
   const sent = [];
   const game = new SnakeArenaGame({
     players: () => players,
@@ -148,9 +200,9 @@ function match(players, options = { minutes: 2 }) {
   return { game, sent };
 }
 
-test('a match of 20 bots finishes with sorted standings', () => {
+for (const crash of ['You are out', 'You come back']) test(`a match of 20 bots finishes with sorted standings: ${crash}`, () => {
   const players = Array.from({ length: 20 }, (_, i) => ({ id: i + 1, bot: true }));
-  const { game, sent } = match(players);
+  const { game, sent } = match(players, { crash, minutes: 2 });
   assert.equal(sent[0][1].k, 'sync');
   let steps = 0;
   while (!game.result && steps++ < 5000) game.step();
@@ -183,6 +235,39 @@ test('someone who lost the connection stays out until they return', () => {
   assert.ok(game.arena.snakes.get(2).alive);
 });
 
+test('knockout: points add up over the rounds, and latecomers join the next one', () => {
+  const players = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, bot: true }));
+  const { game, sent } = match(players, { crash: 'You are out', minutes: 5 });
+  while (game.arena.phase !== 'playing') game.step();
+  players.push({ id: 6, bot: true });
+  game.onPlayerConnected(6);
+  const [lost] = players.splice(0, 1); // loses the connection but stays in the ranking
+  game.step();
+  assert.equal(game.arena.snakes.get(6).alive, false);
+  while (game.arena.phase !== 'over') game.step();
+  const scores = () => game.arena.standings().map(({ id, score }) => [id, score]);
+  const before = scores();
+  while (game.round === 1) game.step();
+  assert.equal(sent.at(-1)[1].k, 'sync');
+  assert.equal(sent.at(-1)[1].round, 2);
+  assert.deepEqual(scores(), before);
+  assert.ok(game.arena.snakes.get(6).alive);
+  assert.equal(game.arena.snakes.get(lost.id).alive, false);
+});
+
+test('random picks one of the two rules for the match', () => {
+  const rules = [0.2, 0.8].map((first) => {
+    const rest = seeded(1);
+    let calls = 0;
+    const game = new SnakeArenaGame({
+      players: () => [{ id: 1 }, { id: 2 }], options: SnakeArenaGame.cleanOptions({}),
+      broadcast() {}, sendTo() {}, finish() {}, random: () => (calls++ ? rest() : first),
+    });
+    return game.arena.options.knockout;
+  });
+  assert.deepEqual(rules, [true, false]);
+});
+
 test('a big screen gets the state without becoming a player', () => {
   const { game, sent } = match([{ id: 1, bot: true }, { id: 2, bot: true }]);
   game.onScreenConnected('screen-1');
@@ -197,7 +282,7 @@ test('odd input and options do no harm', () => {
   for (const input of [{}, { dir: null }, { dir: {} }, { dir: '__proto__' }]) game.onInput(1, input);
   game.onInput(99, { dir: 'up' });
   game.step();
-  for (const bad of [undefined, null, {}, { minutes: 999 }]) {
-    assert.deepEqual(SnakeArenaGame.cleanOptions(bad), { minutes: 3 });
+  for (const bad of [undefined, null, {}, { crash: 'x', minutes: 999 }]) {
+    assert.deepEqual(SnakeArenaGame.cleanOptions(bad), { crash: 'Random', minutes: 3 });
   }
 });

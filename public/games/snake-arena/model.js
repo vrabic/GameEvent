@@ -13,6 +13,10 @@ export function createModel(state) {
     standings: state.standings,
     tickMs: state.tickMs,
     respawnSeconds: state.respawnSeconds,
+    knockout: state.knockout,
+    round: state.round,
+    inset: state.inset,
+    winner: state.winner,
   };
 }
 
@@ -20,7 +24,10 @@ export function createModel(state) {
 export function applyDelta(model, delta) {
   model.phase = delta.phase;
   model.secondsLeft = delta.secondsLeft;
+  model.inset = delta.inset ?? 0;
+  model.winner = delta.winner ?? null;
   for (const id of delta.left ?? []) model.snakes.delete(id);
+  for (const id of delta.joined ?? []) model.snakes.set(id, { id, score: 0, body: [] });
   for (const { id } of delta.crashed ?? []) {
     const snake = model.snakes.get(id);
     if (snake) snake.body = [];
@@ -32,9 +39,7 @@ export function applyDelta(model, delta) {
     if (!grew) snake.body.pop();
   }
   for (const [id, body] of delta.spawned ?? []) {
-    const snake = model.snakes.get(id) ?? { id, score: 0, body: [] };
-    snake.body = [...body];
-    model.snakes.set(id, snake);
+    model.snakes.get(id).body = [...body];
   }
   for (const [id, score] of delta.scores ?? []) {
     const snake = model.snakes.get(id);

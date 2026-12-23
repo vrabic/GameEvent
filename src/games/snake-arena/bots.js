@@ -7,8 +7,7 @@ export function chooseTurn(game, id) {
   if (!snake?.alive) return null;
   const [x, y] = game.xy(snake.body[0]);
   const taken = game.occupied();
-  const free = (cx, cy) =>
-    cx >= 0 && cy >= 0 && cx < game.width && cy < game.height && !taken.has(game.cell(cx, cy));
+  const free = (cx, cy) => game.inside(cx, cy) && !taken.has(game.cell(cx, cy));
 
   let target = null;
   let nearest = Infinity;

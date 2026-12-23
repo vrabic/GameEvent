@@ -1,7 +1,9 @@
 // Snake arena rules. The server runs this; it knows nothing about sockets.
 //
-// Everybody plays the whole round: a crashed snake turns into food and comes
-// back a few seconds later. The best score when the clock runs out wins.
+// A crashed snake turns into food. What happens next is the host's choice:
+// - comeback: it returns a few seconds later, until the clock runs out.
+// - knockout: it is out, and the round ends with the last snake. After a while
+//   the walls close in, so that every round comes to an end.
 
 export const DIRS = {
   up: [0, -1],
@@ -19,12 +21,17 @@ export const DEFAULTS = {
   respawnSeconds: 3,
   startLength: 4,
   goldenEverySeconds: 12,
+  knockout: false,
+  closeAfterSeconds: 45, // knockout only: when the walls start to move
+  closeEverySeconds: 2,
 };
 
 // How food travels over the wire; 0 means the cell is empty again.
 export const FOOD_CODES = { food: 1, golden: 2 };
 
 export const POINTS = { food: 1, golden: 5, knockout: 5 };
+// In a knockout, orbs only make you longer. What counts is who you outlast.
+export const KNOCKOUT_POINTS = { food: 0, golden: 0, knockout: 1, outlast: 1, last: 3 };
 
 // The arena has to feel lively with 2 players and still leave room for 20.
 export function arenaSize(playerCount) {
@@ -34,20 +41,27 @@ export function arenaSize(playerCount) {
 }
 
 export class SnakeArena {
-  constructor({ players = [], random = Math.random, width, height, ...options } = {}) {
+  // players: [{ id }], and from an earlier round also score, best, knockouts
+  // and deaths. absent: ids of those who have no connection right now.
+  constructor({ players = [], absent = [], random = Math.random, width, height, ...options } = {}) {
     this.options = { ...DEFAULTS, ...options };
-    const size = arenaSize(players.length);
+    this.points = this.options.knockout ? KNOCKOUT_POINTS : POINTS;
+    this.absent = new Set(absent); // no snake for them for now
+    const size = arenaSize(players.length - this.absent.size);
     this.width = width ?? size.width;
     this.height = height ?? size.height;
     this.random = random;
     this.phase = 'countdown';
     this.phaseTicks = this.options.countdownSeconds * TICKS_PER_SECOND;
     this.snakes = new Map();
-    this.absent = new Set(); // ids of players without a connection: no comeback for now
     this.food = new Map(); // cell -> 'food' | 'golden'
+    this.inset = 0; // how many rows and columns the walls have moved in
+    this.closeTicks = this.options.closeAfterSeconds * TICKS_PER_SECOND;
+    this.starters = 0; // knockout: how many snakes started the round
+    this.winner = null; // knockout: the last snake, if there is one
     this.goldenTicks = this.options.goldenEverySeconds * TICKS_PER_SECOND;
     this.resetDelta();
-    for (const player of players) this.addPlayer(player.id);
+    for (const { id, ...earlier } of players) this.addPlayer(id, earlier);
     this.spawnWaiting();
     this.refillFood();
     this.resetDelta();
@@ -55,14 +69,16 @@ export class SnakeArena {
 
   // ---- players ----
 
-  // Someone who joins mid-round enters the arena with the next tick.
-  addPlayer(id) {
+  // Someone who joins mid-round enters the arena with the next tick, or in a
+  // knockout watches until the next round.
+  addPlayer(id, { score = 0, best = 0, knockouts = 0, deaths = 0 } = {}) {
     if (this.snakes.has(id)) return;
     const snake = {
-      id, score: 0, best: 0, knockouts: 0, deaths: 0,
+      id, score, best, knockouts, deaths,
       alive: false, body: [], dir: 'right', turns: [], grow: 0, respawnTicks: 1,
     };
     this.snakes.set(id, snake);
+    this.delta.joined.push(id);
   }
 
   removePlayer(id) {
@@ -70,6 +86,7 @@ export class SnakeArena {
     if (!snake) return;
     if (snake.alive) this.dropFood(snake.body);
     this.snakes.delete(id);
+    this.delta.joined = this.delta.joined.filter((other) => other !== id);
     this.delta.left.push(id);
   }
 
@@ -91,27 +108,57 @@ export class SnakeArena {
     if (this.phase === 'over') return this.takeDelta();
     this.phaseTicks -= 1;
     if (this.phase === 'countdown') {
+      this.spawnWaiting();
       if (this.phaseTicks <= 0) {
         this.phase = 'playing';
-        this.phaseTicks = this.options.roundSeconds * TICKS_PER_SECOND;
+        this.phaseTicks = Math.round(this.options.roundSeconds * TICKS_PER_SECOND);
+        this.starters = this.living().length;
       }
-      this.spawnWaiting();
       return this.takeDelta();
     }
 
+    if (this.options.knockout && --this.closeTicks <= 0) this.closeIn();
     this.moveSnakes();
-    this.spawnWaiting();
+    if (!this.options.knockout) this.spawnWaiting();
     if (--this.goldenTicks <= 0) {
       this.goldenTicks = this.options.goldenEverySeconds * TICKS_PER_SECOND;
       this.placeFood('golden');
     }
     this.refillFood();
-    if (this.phaseTicks <= 0) this.phase = 'over';
+    if (this.options.knockout) this.endKnockout();
+    else if (this.phaseTicks <= 0) this.phase = 'over';
     return this.takeDelta();
   }
 
+  living() {
+    return [...this.snakes.values()].filter((snake) => snake.alive);
+  }
+
+  // Someone who is alone in the arena may play on until they crash.
+  endKnockout() {
+    const living = this.living();
+    if (living.length > (this.starters > 1 ? 1 : 0)) return;
+    this.phase = 'over';
+    const [last] = living;
+    if (!last) return;
+    last.score += this.points.last;
+    this.winner = last.id;
+  }
+
+  // The walls move in by one cell. A snake that turns away in time is safe.
+  closeIn() {
+    this.closeTicks = this.options.closeEverySeconds * TICKS_PER_SECOND;
+    this.inset += 1;
+    for (const cell of this.food.keys()) if (!this.inside(...this.xy(cell))) this.setFood(cell, null);
+  }
+
+  inside(x, y) {
+    const { inset } = this;
+    return x >= inset && y >= inset && x < this.width - inset && y < this.height - inset;
+  }
+
   moveSnakes() {
-    const movers = [...this.snakes.values()].filter((snake) => snake.alive);
+    const movers = this.living();
     const nextHeads = new Map();
     for (const snake of movers) {
       if (snake.turns.length) snake.dir = snake.turns.shift();
@@ -119,8 +166,7 @@ export class SnakeArena {
       const [dx, dy] = DIRS[snake.dir];
       const nx = x + dx;
       const ny = y + dy;
-      const inside = nx >= 0 && ny >= 0 && nx < this.width && ny < this.height;
-      nextHeads.set(snake, inside ? this.cell(nx, ny) : null);
+      nextHeads.set(snake, this.inside(nx, ny) ? this.cell(nx, ny) : null);
     }
 
     // Bodies as they will be after the step: a tail that moves away is free.
@@ -149,7 +195,7 @@ export class SnakeArena {
       const cell = nextHeads.get(snake);
       const kind = this.food.get(cell);
       if (kind) {
-        snake.score += POINTS[kind];
+        snake.score += this.points[kind];
         this.setFood(cell, null);
       }
       snake.body.unshift(cell);
@@ -162,7 +208,7 @@ export class SnakeArena {
 
     for (const { snake, how, by } of crashed) {
       if (by) {
-        by.score += POINTS.knockout;
+        by.score += this.points.knockout;
         by.knockouts += 1;
       }
       snake.deaths += 1;
@@ -178,6 +224,9 @@ export class SnakeArena {
       snake.respawnTicks = this.options.respawnSeconds * TICKS_PER_SECOND;
       this.dropFood(body);
     }
+    if (this.options.knockout && crashed.length) {
+      for (const snake of this.living()) snake.score += this.points.outlast * crashed.length;
+    }
   }
 
   // ---- spawning and food ----
@@ -192,7 +241,7 @@ export class SnakeArena {
   spawn(snake) {
     const length = this.options.startLength;
     const taken = this.occupied();
-    const heads = [...this.snakes.values()].filter((s) => s.alive).map((s) => this.xy(s.body[0]));
+    const heads = this.living().map((s) => this.xy(s.body[0]));
     let best = null;
     for (let attempt = 0; attempt < 60; attempt++) {
       const dir = this.random() < 0.5 ? 'right' : 'left';
@@ -231,7 +280,7 @@ export class SnakeArena {
     const taken = this.occupied();
     for (let attempt = 0; attempt < 40; attempt++) {
       const cell = Math.floor(this.random() * this.width * this.height);
-      if (taken.has(cell) || this.food.has(cell)) continue;
+      if (taken.has(cell) || this.food.has(cell) || !this.inside(...this.xy(cell))) continue;
       this.setFood(cell, kind);
       return;
     }
@@ -241,7 +290,8 @@ export class SnakeArena {
   dropFood(body) {
     const taken = this.occupied(body);
     body.forEach((cell, i) => {
-      if (i % 2 === 0 && !taken.has(cell) && !this.food.has(cell)) this.setFood(cell, 'food');
+      if (i % 2 || taken.has(cell) || this.food.has(cell) || !this.inside(...this.xy(cell))) return;
+      this.setFood(cell, 'food');
     });
   }
 
@@ -275,6 +325,9 @@ export class SnakeArena {
       secondsLeft: this.secondsLeft(),
       tickMs: 1000 / TICKS_PER_SECOND,
       respawnSeconds: this.options.respawnSeconds,
+      knockout: this.options.knockout,
+      inset: this.inset,
+      winner: this.winner,
       food: [...this.food].map(([cell, kind]) => [cell, FOOD_CODES[kind]]),
       snakes: [...this.snakes.values()].map((s) => ({ id: s.id, score: s.score, body: [...s.body] })),
       standings: this.phase === 'over' ? this.standings() : null,
@@ -288,13 +341,14 @@ export class SnakeArena {
   }
 
   resetDelta() {
-    this.delta = { moved: [], spawned: [], crashed: [], left: [] };
+    this.delta = { moved: [], spawned: [], crashed: [], left: [], joined: [] };
     this.changedFood = new Set();
     this.sentScores = new Map([...this.snakes.values()].map((s) => [s.id, s.score]));
   }
 
   takeDelta() {
     const delta = { phase: this.phase, secondsLeft: this.secondsLeft() };
+    if (this.inset) delta.inset = this.inset;
     for (const [key, list] of Object.entries(this.delta)) if (list.length) delta[key] = list;
     if (this.changedFood.size) {
       delta.food = [...this.changedFood].map((cell) => [cell, FOOD_CODES[this.food.get(cell)] ?? 0]);
@@ -303,7 +357,10 @@ export class SnakeArena {
       .filter((s) => this.sentScores.get(s.id) !== s.score)
       .map((s) => [s.id, s.score]);
     if (scores.length) delta.scores = scores;
-    if (this.phase === 'over') delta.standings = this.standings();
+    if (this.phase === 'over') {
+      delta.standings = this.standings();
+      delta.winner = this.winner;
+    }
     this.resetDelta();
     return delta;
   }
