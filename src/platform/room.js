@@ -136,7 +136,7 @@ export class Room {
     const Game = games.get(this.gameId);
     if (this.game) return;
     if (this.#present().length < Game.minPlayers) {
-      throw new RoomError('too-few', `${Game.title} needs at least ${Game.minPlayers} players. Add a bot to try it alone.`);
+      throw new RoomError('too-few', `${Game.title} needs at least ${Game.minPlayers} players.${Game.bots ? ' Add a bot to try it alone.' : ''}`);
     }
     this.lastResult = null;
     this.game = new Game({
@@ -150,9 +150,12 @@ export class Room {
     this.#run(this.game);
   }
 
-  // Bots and people who are connected right now.
+  // People who are connected right now, and bots if the game can steer them.
   #present() {
-    return [...this.players.values()].filter((p) => p.bot || p.send).map(({ id, bot }) => ({ id, bot }));
+    const { bots } = games.get(this.gameId);
+    return [...this.players.values()]
+      .filter((p) => (p.bot ? bots : p.send))
+      .map(({ id, name, color, bot }) => ({ id, name, color, bot }));
   }
 
   // Steps the game at a steady average rate even if single timers fire late.
@@ -190,7 +193,7 @@ export class Room {
       host: this.hostId,
       playing: this.game !== null,
       game: this.gameId,
-      games: [...games.values()].map(({ id, title, minPlayers }) => ({ id, title, minPlayers })),
+      games: [...games.values()].map(({ id, title, minPlayers, bots }) => ({ id, title, minPlayers, bots })),
       options: this.options,
       result: this.lastResult,
       max: MAX_PLAYERS,

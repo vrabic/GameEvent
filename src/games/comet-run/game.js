@@ -8,12 +8,13 @@ const WINNER_BONUS = 2;
 
 /**
  * One match of Comet Run: several rounds in a row, points added up.
- * See src/games/index.js for the interface that the room expects.
+ * See docs/adding-a-game.md for the interface that the room expects.
  */
 export class CometRun {
   static id = 'comet-run';
   static title = 'Comet Run';
   static minPlayers = 2;
+  static bots = true;
   static defaults = { rounds: 5 };
 
   static cleanOptions(options) {
