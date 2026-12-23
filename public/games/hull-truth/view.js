@@ -1,6 +1,6 @@
 import { avatarNode } from '../../party/avatars.js';
 import { colorOf } from '../../palette.js';
-import { HEIGHT, ROOMS, WIDTH, consoleNear, createDeck, walk, zoneAt } from './deck.js';
+import { HEIGHT, ROOMS, WIDTH, consoleNear, createDeck, distancesTo, walk, zoneAt } from './deck.js';
 import { createJob } from './jobs.js';
 import { Renderer } from './render.js';
 import { Sound } from './sound.js';
@@ -52,6 +52,8 @@ function createView({ root, me, room: firstRoom, send }) {
   let notes = new Map(); // room => names seen at work there in this shift
   let blasts = [];
   let shake = 0;
+  const ways = new Map(); // console => steps to it
+  let goalAt = -1; // the broken console the arrow leads to
 
   const sound = new Sound();
   const watching = me === null;
@@ -242,11 +244,12 @@ function createView({ root, me, room: firstRoom, send }) {
       const names = at ? secret.cover[at.room].map(nameOf) : [];
       setText(cover, names.length ? `A report would also name ${listed(names)}.` : 'Nobody else has worked here. A report would name only you.');
     }
+    const touch = matchMedia('(pointer: coarse)').matches;
     setText(hint, locked === 'traitor' ? 'You are caught, but you can still switch the lights off.'
       : locked ? 'You are locked up and steer a repair drone. You can still save the ship.'
-        : matchMedia('(pointer: coarse)').matches ? 'Drag anywhere to walk. Glowing consoles need repair.'
-          : 'Walk with the arrow keys or WASD. Glowing consoles need repair.');
-    hint.hidden = Boolean(job) || (!locked && state.shift > 1);
+        : broken && !busy ? (touch ? 'This console is broken. Tap Repair.' : 'This console is broken. Press E to repair it.')
+          : `${touch ? 'Drag anywhere to walk' : 'Walk with the arrow keys'}. The orange arrow leads to a broken console.`);
+    hint.hidden = Boolean(job);
   }
 
   function label(node, text, key) {
@@ -269,6 +272,7 @@ function createView({ root, me, room: firstRoom, send }) {
     if (!deck || deck.open !== next.open) {
       deck = createDeck(next.open);
       renderer.setDeck(deck);
+      ways.clear();
     }
     state = next;
     endsAt = performance.now() + state.ms;
@@ -319,14 +323,15 @@ function createView({ root, me, room: firstRoom, send }) {
     if (isTraitor()) {
       return el('div', 'ht-card', el('h1', '', 'You are a traitor'),
         secret.mates.length ? el('p', '', 'On your side:') : el('p', '', 'You work alone.'), secret.mates.length ? faces(secret.mates) : null,
-        steps('Rig consoles: it looks like a repair, and 20 seconds later it blows up.',
-          `The report names up to ${state.listSize} people who worked in that room last. Rig where others have been.`,
-          'Repair now and then, and keep a straight face in the call.'), count());
+        steps('Your goal: break the ship. Go to a console and choose Rig. It blows up 20 seconds later.',
+          'Rig where others have just worked, so that the report names them too.',
+          'When all talk and vote: do not get caught.'), count());
     }
     return el('div', 'ht-card', el('h1', '', 'You are crew'), faces([me]),
       el('p', '', `${crew}. Trust nobody.`),
-      steps('Repair glowing consoles, or the hull gives way.', 'Inspect healthy ones too: you may find a rigged one before it blows up.',
-        'Remember who works where. After each shift you talk and vote.'), count());
+      steps('Follow the orange arrow to a broken console and repair it. At 0% hull you lose.',
+        'If a console blows up, a traitor rigged it. A report names the few people it could have been.',
+        'After each shift all talk and vote: lock up the traitors, and you win.'), count());
   }
 
   const inReports = (id) => state.reports.filter((r) => r.who.includes(id)).length;
@@ -336,7 +341,7 @@ function createView({ root, me, room: firstRoom, send }) {
     const what = report.kind === 'blast'
       ? `${ROOMS[report.room].name} blew up`
       : `${report.by === me ? 'You' : player(report.by).name} found a rigged console in ${ROOMS[report.room].name}`;
-    return el('li', report.kind === 'blast' ? 'ht-report' : 'ht-report ht-found', el('b', '', what), el('p', '', `Last to work there: ${who}`));
+    return el('li', report.kind === 'blast' ? 'ht-report' : 'ht-report ht-found', el('b', '', what), el('p', '', report.who.length === 1 ? `Only ${who} worked there.` : `One of these did it: ${who}`));
   }
 
   let talk = null; // the parts of the meeting page that change while it is open
@@ -362,13 +367,14 @@ function createView({ root, me, room: firstRoom, send }) {
       card.setAttribute('aria-pressed', String(myVote === id));
       card.replaceChildren(face(id), el('span', '', id === me ? `${player(id).name} (you)` : player(id).name),
         out ? el('small', '', out === 'traitor' ? 'Traitor, locked up' : 'Innocent, locked up')
-          : el('small', '', n ? el('b', '', n === 1 ? 'In 1 report' : `In ${n} reports`) : 'In no report'));
+          : el('small', '', n ? el('b', '', n === 1 ? 'Named once' : `Named ${n} times`) : 'Not named'));
       if (state.voted.includes(id)) card.append(el('span', 'ht-ready', 'voted'));
     }
     talk.nobody.hidden = !canVote;
     talk.nobody.setAttribute('aria-pressed', String(myVote === null));
     setText(talk.ask, locked ? 'You are locked up: you may talk, but not vote.'
-      : watching ? 'Vote on your own device.' : 'Tap whom you want to lock up. You can change your vote until time is up.');
+      : watching ? 'Vote on your own device.' : state.reports.length ? 'At least one name in each report is a traitor. Tap the person you want to lock up.'
+        : 'There is no clue yet. You can lock up nobody and wait for the next shift.');
   }
 
   function buildTalk() {
@@ -379,11 +385,11 @@ function createView({ root, me, room: firstRoom, send }) {
     talk.top = el('div', 'ht-top', el('div', '', el('h1', '', 'Who was it?')), talk.clock);
     const side = el('div', 'ht-side');
     const section = (title, ...content) => side.append(el('section', 'ht-glass', el('h2', '', title), ...content));
-    section(`Reports from shift ${state.shift}`, now.length ? el('ul', '', ...now.map(reportLine)) : el('p', '', 'Nothing blew up, and nothing was found.'));
+    section('What happened in this shift', now.length ? el('ul', '', ...now.map(reportLine)) : el('p', '', 'Nothing blew up, and nothing was found.'));
     if (!watching && notes.size) {
       section('Whom you saw working', el('ul', '', ...[...notes].map(([at, ids]) => el('li', '', el('b', '', `${ROOMS[at].name}: `), listed([...ids].map((id) => player(id).name))))));
     }
-    talk.saysBox = el('section', 'ht-glass', el('h2', '', 'The bots say'), talk.says);
+    talk.saysBox = el('section', 'ht-glass', el('h2', '', 'What the bots think'), talk.says);
     talk.saysBox.hidden = true;
     side.append(talk.saysBox);
     if (before.length) section('Earlier shifts', el('ul', '', ...before.map(reportLine)));
@@ -488,10 +494,34 @@ function createView({ root, me, room: firstRoom, send }) {
       work: b.console >= 0 ? deck.consoles[b.console] : null,
     }));
     if (mine) drawn.push({ ...mine, fade: 1, player: player(me), label: 'You', drone: jailedRole(me), work: job && near >= 0 ? deck.consoles[near] : null });
-    renderer.draw({ me: mine, bodies: drawn, consoles, dark, blasts, shake, now });
+    const goal = !mine || job || jailedRole(me) === 'traitor' || consoles[near]?.broken ? null : nearestFault();
+    renderer.draw({ me: mine, goal, bodies: drawn, consoles, dark, blasts, shake, now });
     if (mine) renderer.drawPlan(plan, mine, consoles, now);
     showActions();
   });
+
+  // Along the corridors, not through the walls.
+  function nearestFault() {
+    const here = Math.floor(mine.y) * WIDTH + Math.floor(mine.x);
+    const steps = (i) => {
+      if (!ways.has(i)) ways.set(i, distancesTo(deck, deck.consoles[i].spot));
+      return ways.get(i)[here];
+    };
+    const busy = new Set([...bodies.values()].filter((b) => b.seen).map((b) => b.console));
+    const open = deck.consoles.map((_, i) => i).filter((i) => state.consoles[i] === '1' && !busy.has(i));
+    if (!open.length) return null;
+    const best = open.reduce((a, b) => (steps(b) < steps(a) ? b : a));
+    // Stay with the last one until another is clearly closer, or the arrow jumps about.
+    if (!open.includes(goalAt) || steps(best) < steps(goalAt) - 3) goalAt = best;
+    // Point a few steps ahead on the way there.
+    const way = (steps(goalAt), ways.get(goalAt));
+    let tile = here;
+    for (let i = 0; i < 5 && way[tile] > 0; i++) {
+      tile = [tile - 1, tile + 1, tile - WIDTH, tile + WIDTH].find((t) => way[t] === way[tile] - 1) ?? tile;
+    }
+    const near = way[here] <= 5 ? deck.consoles[goalAt] : { x: tile % WIDTH, y: Math.floor(tile / WIDTH) };
+    return Math.atan2(near.y + 0.5 - mine.y, near.x + 0.5 - mine.x);
+  }
 
   function move(seconds) {
     for (const [id, body] of bodies) {

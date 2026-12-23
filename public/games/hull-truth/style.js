@@ -27,7 +27,7 @@ export const style = `
 .hull-truth kbd { font: 600 14px/1 'Albert Sans', Arial, sans-serif; padding: 4px 7px; border: 1px solid currentColor; border-radius: 6px; }
 @media (pointer: coarse) { .hull-truth kbd { display: none; } }
 .hull-truth .ht-cover { padding: 8px 12px; border-radius: 12px; font-size: 14px; }
-.hull-truth .ht-hint { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 7px 14px; border-radius: 10px; background: rgba(15,19,23,.8); max-width: calc(100% - 440px); text-align: center; pointer-events: none; }
+.hull-truth .ht-hint { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 7px 14px; border-radius: 10px; background: rgba(15,19,23,.8); max-width: calc(100% - 440px); font-weight: 600; text-align: center; pointer-events: none; }
 .hull-truth .ht-stick { position: absolute; width: 110px; height: 110px; margin: -55px 0 0 -55px; border: 2px solid rgba(255,255,255,.4); border-radius: 50%; background: rgba(255,255,255,.07); pointer-events: none; }
 .hull-truth .ht-stick i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: var(--lit); }
 

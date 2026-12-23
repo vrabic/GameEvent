@@ -5,7 +5,7 @@ import { Bot } from './bots.js';
 
 const STEP_MS = 50;
 const ticks = (seconds) => Math.round((seconds * 1000) / STEP_MS);
-const BRIEF_TICKS = ticks(10);
+const BRIEF_TICKS = ticks(15);
 const SHIFT_TICKS = ticks(70);
 const VERDICT_TICKS = ticks(9);
 const OVER_TICKS = ticks(14);

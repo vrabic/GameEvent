@@ -19,7 +19,6 @@ export class Bot {
   rest() {
     this.target = null;
     this.wait = this.#between(0, 1.5);
-    this.visited = new Set();
   }
 
   #between(from, to) {
@@ -101,7 +100,6 @@ export class Bot {
       this.wait = this.#between(0.3, 1);
       return;
     }
-    this.visited.add(game.deck.consoles[this.target].room);
     this.wait = this.#between(3.5, 6.5);
   }
 
@@ -125,14 +123,20 @@ export class Bot {
     const [top] = list;
     this.vote = top && top[1] >= 0.3 ? top[0] : null;
     this.voteIn = this.#between(9, 22);
-    this.speakIn = this.random() < 0.6 ? this.#between(1.5, 12) : -1;
-    const rooms = [...this.visited].map((room) => game.roomName(room));
-    const count = top ? game.reports.filter((r) => r.who.includes(top[0])).length : 0;
-    const mine = game.reports.filter((r) => r.shift === game.shift && r.who.includes(seat.id));
-    if (mine.length && this.random() < 0.6) this.line = `I did work in ${game.roomName(mine[0].room)}, but it was fine when I left.`;
-    else if (count > 1 && this.vote !== null) this.line = `${game.nameOf(top[0])} is in ${count} reports. That is a lot.`;
-    else if (rooms.length) this.line = `I was in ${rooms.slice(-3).join(', then ')}.`;
-    else this.line = 'I did not get to any console.';
+    this.line = this.#line();
+    this.speakIn = this.line ? this.#between(1.5, 9) : -1;
+  }
+
+  /** One plain sentence about the reports, or null: a bot with nothing to add keeps quiet. */
+  #line() {
+    const { game, seat } = this;
+    if (this.vote !== null) {
+      const times = game.reports.filter((r) => r.who.includes(this.vote)).length;
+      if (this.random() < 0.5) return `I vote for ${game.nameOf(this.vote)}: named in ${times} ${times === 1 ? 'report' : 'reports'}.`;
+    }
+    const mine = game.reports.findLast((r) => r.shift === game.shift && r.who.includes(seat.id) && r.by !== seat.id);
+    if (mine && this.random() < 0.7) return `It was not me. I only repaired something in ${game.roomName(mine.room)}.`;
+    return null;
   }
 
   talk() {

@@ -174,10 +174,10 @@ export class Renderer {
   }
 
   /**
-   * me: the own body or null on a big screen; bodies: { x, y, player, label, work, drone, fade };
+   * me: the own body or null on a big screen; goal: the angle to the next repair, or null; bodies: { x, y, player, label, work, drone, fade };
    * consoles: { broken, rigged, near } in the order of the deck.
    */
-  draw({ me, bodies, consoles, dark, blasts, shake, now }) {
+  draw({ me, goal, bodies, consoles, dark, blasts, shake, now }) {
     const { canvas, context: c, deck } = this;
     if (!deck || !this.scale) return;
     if (!this.floor) this.#paintFloor();
@@ -210,6 +210,7 @@ export class Renderer {
       deck.consoles.forEach((spot, i) => { if (consoles[i].broken || consoles[i].rigged) this.#signal(spot, consoles[i], now); });
     } else deck.consoles.forEach((spot, i) => { if (consoles[i].broken) this.#signal(spot, consoles[i], now); });
     for (const body of [...bodies].sort((a, b) => a.y - b.y)) this.#body(body, now);
+    if (me && goal !== null) this.#arrow(me, goal, now);
     for (const blast of blasts) this.#blast(blast, now);
   }
 
@@ -300,6 +301,22 @@ export class Renderer {
     c.fillStyle = mate ? '#ff9a85' : '#fff';
     c.fillText(label, x, y + 1.09);
     c.globalAlpha = 1;
+  }
+
+  #arrow({ x, y }, angle, now) {
+    const { context: c } = this;
+    c.save();
+    c.translate(x, y);
+    c.rotate(angle);
+    c.translate(1.55 + (Math.sin(now / 180) + 1) * 0.12, 0);
+    c.beginPath();
+    c.moveTo(0.75, 0); c.lineTo(-0.1, -0.6); c.lineTo(0.12, 0); c.lineTo(-0.1, 0.6); c.closePath();
+    c.lineWidth = 0.16;
+    c.strokeStyle = '#151a1e';
+    c.stroke();
+    c.fillStyle = '#f18243';
+    c.fill();
+    c.restore();
   }
 
   #blast({ x, y, at }, now) {
