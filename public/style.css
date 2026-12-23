@@ -140,4 +140,6 @@ button:disabled, select:disabled { opacity: .5; cursor: default; }
 #match header button { min-height: 44px; padding: 0 14px; font-size: 16px; }
 #match header button.sure { background: var(--alarm); color: var(--dark); }
 #match-code { margin-right: auto; }
+#match header > * { white-space: nowrap; }
+@media (max-width: 480px) { #match-code { visibility: hidden; width: 0; } #match header { gap: 8px; } }
 #stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
