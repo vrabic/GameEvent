@@ -8,6 +8,7 @@ import { RallySquare } from './rally-square/game.js';
 import { DeskDerby } from './desk-derby/game.js';
 import { RubbleRumble } from './rubble-rumble/game.js';
 import { InkHunch } from './ink-hunch/game.js';
+import { WonkyGreens } from './wonky-greens/game.js';
 import { TugTempo } from './tug-tempo/game.js';
 import { TopHeavy } from './top-heavy/game.js';
 import { FlusterFive } from './fluster-five/game.js';
@@ -25,6 +26,7 @@ export const games = new Map([
   DeskDerby,
   RubbleRumble,
   InkHunch,
+  WonkyGreens,
   TugTempo,
   TopHeavy,
   FlusterFive,
