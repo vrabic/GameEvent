@@ -40,6 +40,7 @@ function createView({ root, me, room, send }) {
   const teams = el('div', 'rs-teams', panel);
   const soundButton = el('button', 'rs-sound', panel);
   soundButton.type = 'button';
+  soundButton.hidden = me === null; // nobody clicks on a big screen
   root.append(page);
 
   const sound = createSound();
