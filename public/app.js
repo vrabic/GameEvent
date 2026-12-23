@@ -94,10 +94,19 @@ function notice(text, ms) {
 
 // ---- name and code
 
+// The picture's walls: the same drawing in layers, one above the other.
+const layer = $('board').firstElementChild;
+for (let i = 1; i <= 8; i++) {
+  const copy = layer.cloneNode(true);
+  copy.style.setProperty('--i', i);
+  $('board').append(copy);
+}
+
 $('nickname').value = device.get('name') ?? '';
 $('code').value = /^#[a-z]{4}$/i.test(location.hash) ? location.hash.slice(1).toUpperCase() : '';
 $('with-code').hidden = offline;
 if (offline) {
+  $('nickname').value ||= 'Player 1';
   $('intro').textContent = 'This preview runs on your device only, so your opponents are bots.';
   $('create').textContent = 'Try it against bots';
   $('create').className = 'primary';

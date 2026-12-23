@@ -13,6 +13,7 @@ const SWIPE_PX = 16;
 const READABLE_CELL = 5; // CSS pixels; below this the camera follows the player
 const CLOSE_CELL = 9;
 const FADE_MS = 700;
+const GRID = 8; // cells between two grid lines
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export const view = {
@@ -26,23 +27,27 @@ const STYLE = `
 .cr { display: flex; height: 100%; }
 .cr-field { position: relative; flex: 1; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
 .cr-field canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.cr-message { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 16px; text-align: center; pointer-events: none; text-shadow: 0 2px 14px #0c1350, 0 0 4px #0c1350; }
-.cr-message b { font-size: clamp(40px, 8vw, 104px); font-weight: 850; font-stretch: 114%; line-height: 1; }
-.cr-message span { font-size: clamp(18px, 2.2vw, 26px); font-weight: 650; }
-.cr-status { position: absolute; left: 12px; bottom: 10px; display: flex; flex-wrap: wrap; gap: 4px 18px; font-weight: 700; pointer-events: none; text-shadow: 0 0 4px #0c1350, 0 0 4px #0c1350; }
-.cr-boost { position: absolute; right: 16px; bottom: 16px; width: 92px; height: 92px; border-radius: 50%; border: 0; background: var(--pink); color: var(--ink); font-weight: 800; display: none; }
+.cr-message { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 16px; text-align: center; pointer-events: none; }
+.cr-message b { font-size: clamp(44px, 9vw, 120px); line-height: 1; letter-spacing: -.02em; text-shadow: 0 1px 0 #f8d2b0, 0 2px 0 #f49b67, 0 3px 0 #f18243, 0 4px 0 #d9753c, 0 5px 0 #a9552a, -5px 0 14px rgba(0,160,215,.75), 5px 0 26px rgba(241,130,67,.8), 0 0 60px #0f1317; }
+.cr-message span { padding: 6px 16px; border-radius: 10px; background: rgba(15,19,23,.82); font-size: clamp(17px, 2vw, 24px); font-weight: 600; }
+.cr-status { position: absolute; left: 12px; bottom: 10px; display: flex; flex-wrap: wrap; gap: 6px; font-weight: 600; pointer-events: none; }
+.cr-status span { padding: 3px 12px; border-radius: 10px; background: rgba(15,19,23,.82); }
+.cr-status span:empty { display: none; }
+.cr-boost { position: absolute; right: 16px; bottom: 20px; width: 92px; height: 92px; padding: 0; border-radius: 50%; border: 0; background: var(--lit); box-shadow: var(--lit-depth); color: var(--dark); display: none; }
 @media (pointer: coarse) { .cr-boost { display: block; } }
-.cr-side { flex: 0 0 232px; padding: 12px; overflow-y: auto; background: var(--deep); display: flex; flex-direction: column; gap: 10px; }
-.cr-side ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
-.cr-side li { display: flex; gap: 8px; padding: 3px 8px; border-inline-start: 12px solid var(--seat); font-size: 16px; font-weight: 650; }
-.cr-side li.out { opacity: .55; }
-.cr-side li.me { background: var(--cobalt); }
+.cr-side { flex: 0 0 236px; margin: 0 12px 14px 4px; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; border: var(--glass-line); border-radius: 18px; background: var(--glass); }
+.cr-side ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 1px; }
+.cr-side li { display: flex; align-items: center; gap: 8px; padding: 2px 8px; border-radius: 8px; font-size: 16px; }
+.cr-side li::before { content: ''; flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--seat); }
+.cr-side li.out { opacity: .5; }
+.cr-side li.me { background: rgba(241,130,67,.4); }
 .cr-side li span:first-child { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.cr-side li span:last-child { font-variant-numeric: tabular-nums; font-weight: 800; }
-.cr-side button { min-height: 44px; margin-top: auto; font-size: 16px; }
+.cr-side li span:last-child { font-variant-numeric: tabular-nums; font-weight: 600; }
+.cr-side button { flex: none; min-height: 44px; margin-top: auto; font-size: 16px; }
 @media (max-width: 820px) { .cr-side { display: none; } }
 `;
 
+// me is null on the big screen, which only watches.
 function createView({ root, me, room, send }) {
   root.innerHTML = `<style>${STYLE}</style>
     <div class="cr">
@@ -186,8 +191,9 @@ function createView({ root, me, room, send }) {
     const name = players.get(winner)?.name;
     const points = gained[me];
     const mine = points === undefined ? '' : points === 1 ? 'You get 1 point.' : `You get ${points} points.`;
-    if (winner === me) sounds.win();
-    say(winner === null ? 'Nobody made it' : winner === me ? 'You win!' : `${name ?? 'Somebody'} wins`,
+    const iWon = me !== null && winner === me;
+    if (iWon) sounds.win();
+    say(winner === null ? 'Nobody made it' : iWon ? 'You win' : `${name ?? 'Somebody'} wins`,
       [mine, round.round < round.rounds ? 'Next round is coming up.' : 'That was the last round.'].filter(Boolean).join(' '));
   }
 
@@ -195,7 +201,7 @@ function createView({ root, me, room, send }) {
     const seconds = Math.max(1, Math.ceil((round.startsAt - now) / 1000));
     if (seconds === round.counted) return;
     round.counted = seconds;
-    say(String(seconds), `Round ${round.round} of ${round.rounds}${round.mine ? '' : '. You ride from the next round on.'}`);
+    say(String(seconds), `Round ${round.round} of ${round.rounds}${round.mine || me === null ? '' : '. You ride from the next round on.'}`);
     sounds.count();
   }
 
@@ -204,7 +210,7 @@ function createView({ root, me, room, send }) {
     aliveText.textContent = `${alive} flying`;
     const { mine } = round;
     boostText.textContent = mine?.alive ? `Boosts: ${mine.charges}` : '';
-    watchText.textContent = mine?.alive || round.phase === 'over' ? '' : 'You are watching';
+    watchText.textContent = mine?.alive || me === null || round.phase === 'over' ? '' : 'You are watching';
     const button = find('.cr-boost');
     button.hidden = !mine?.alive;
     button.disabled = !mine?.charges;
@@ -253,8 +259,7 @@ function createView({ root, me, room, send }) {
     moveCamera(width, height, dt);
     const s = camera.cell * dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = '#070b33';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.clearRect(0, 0, canvas.width, canvas.height); // the page's ground shows around the arena
     shake = Math.max(0, shake - dt * 2.5);
     const wobble = () => (Math.random() - 0.5) * shake * 14 * dpr;
     // From here on one unit is one cell, and (0, 0) is the middle of the first cell.
@@ -280,7 +285,7 @@ function createView({ root, me, room, send }) {
   // The whole arena if it is readable, otherwise a window around the player.
   function moveCamera(width, height, dt) {
     const { w, h, mine } = round;
-    const whole = Math.min(width / (w + 1), height / (h + 1));
+    const whole = Math.min(width / (w + 3), height / (h + 4));
     const follow = whole < READABLE_CELL && mine?.alive;
     const target = { cell: whole, x: w / 2, y: h / 2 };
     if (follow) {
@@ -299,25 +304,35 @@ function createView({ root, me, room, send }) {
 
   function drawArena(now) {
     const { w, h, inset } = round;
-    ctx.fillStyle = '#c9301a';
+    const width = w - inset * 2;
+    const height = h - inset * 2;
+    // The lower edge gives the board its thickness.
+    ctx.fillStyle = '#0b3a4b';
+    ctx.fillRect(-0.5, -0.5, w, h + 0.8);
+    ctx.fillStyle = '#4a2018'; // what the closing wall has taken
     ctx.fillRect(-0.5, -0.5, w, h);
-    ctx.fillStyle = '#0c1350';
-    ctx.fillRect(inset - 0.5, inset - 0.5, w - inset * 2, h - inset * 2);
-    ctx.save();
+    ctx.fillStyle = '#10212b';
+    ctx.fillRect(inset - 0.5, inset - 0.5, width, height);
+
+    ctx.strokeStyle = 'rgba(90, 190, 225, .13)';
+    ctx.lineWidth = 0.1;
     ctx.beginPath();
-    ctx.rect(inset - 0.5, inset - 0.5, w - inset * 2, h - inset * 2);
-    ctx.clip();
-    ctx.fillStyle = '#4a5bd0';
-    for (let i = 0; i < w * h / 90; i++) { // fixed stars, spread by an irrational step
-      const x = (i * 0.754877666 % 1) * w;
-      const y = (i * 0.569840296 % 1) * h;
-      const size = 0.12 + (i % 5) * 0.05;
-      ctx.fillRect(x - size / 2, y - size / 2, size, size);
+    for (let x = GRID; x < w; x += GRID) {
+      if (x > inset && x < w - inset) { ctx.moveTo(x - 0.5, inset - 0.5); ctx.lineTo(x - 0.5, inset - 0.5 + height); }
     }
-    ctx.restore();
-    ctx.strokeStyle = inset && Math.floor(now / 250) % 2 && !calm.matches ? '#fff' : '#ffb3d9';
-    ctx.lineWidth = 0.35;
-    ctx.strokeRect(inset - 0.5, inset - 0.5, w - inset * 2, h - inset * 2);
+    for (let y = GRID; y < h; y += GRID) {
+      if (y > inset && y < h - inset) { ctx.moveTo(inset - 0.5, y - 0.5); ctx.lineTo(inset - 0.5 + width, y - 0.5); }
+    }
+    ctx.stroke();
+
+    const alarm = inset > 0;
+    ctx.strokeStyle = alarm ? '#ff6a4d' : '#5abee1';
+    ctx.globalAlpha = 0.25;
+    ctx.lineWidth = alarm && !calm.matches ? 1.6 + Math.sin(now / 120) * 0.5 : 1.3;
+    ctx.strokeRect(inset - 0.5, inset - 0.5, width, height);
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 0.3;
+    ctx.strokeRect(inset - 0.5, inset - 0.5, width, height);
   }
 
   function strokeTrail(corners, extra) {
@@ -338,20 +353,35 @@ function createView({ root, me, room, send }) {
       ctx.lineWidth = 0.6 * ctx.globalAlpha;
       strokeTrail(f.corners, []);
     }
+    // Trails are low walls of light: first all the glows and shaded sides, then
+    // the tops, so that no wall's side covers another wall's top.
+    const walls = [];
     for (const r of round.riders) {
       if (!r.alive) continue;
       // With a boost the head may already be past the first cell of this tick.
       const passed = r.path.length === 3 && Math.hypot(r.head[0] - r.path[0][0], r.head[1] - r.path[0][1]) >= 1 ? [r.path[1]] : [];
-      const extra = [...passed, r.head];
-      ctx.strokeStyle = r.color;
-      ctx.globalAlpha = 0.22;
-      ctx.lineWidth = 1.15;
-      strokeTrail(r.corners, extra);
-      ctx.globalAlpha = 1;
-      ctx.lineWidth = r === round.mine ? 0.72 : 0.58;
-      strokeTrail(r.corners, extra);
+      walls.push({ corners: r.corners, extra: [...passed, r.head], color: r.color, width: r === round.mine ? 0.72 : 0.58 });
+    }
+    for (const { corners, extra, color, width } of walls) {
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.2;
+      ctx.lineWidth = 1.5;
+      strokeTrail(corners, extra);
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = width;
+      ctx.translate(0, 0.38);
+      strokeTrail(corners, extra);
+      ctx.translate(0, -0.38);
     }
     ctx.globalAlpha = 1;
+    for (const { corners, extra, color, width } of walls) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      strokeTrail(corners, extra);
+      ctx.strokeStyle = 'rgba(255, 255, 255, .55)';
+      ctx.lineWidth = 0.14;
+      strokeTrail(corners, extra);
+    }
   }
 
   function circle([x, y], radius, color) {
@@ -407,15 +437,17 @@ function createView({ root, me, room, send }) {
     if (round.phase === 'racing' && round.mine?.alive) return;
     const t = ctx.getTransform();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.font = `700 ${14 * dpr}px Archivo, Arial, sans-serif`;
+    ctx.font = `600 ${14 * dpr}px 'Albert Sans', Arial, sans-serif`;
     ctx.textAlign = 'center';
     ctx.lineWidth = 4 * dpr;
-    ctx.strokeStyle = '#0c1350';
+    ctx.strokeStyle = '#0f1317';
     for (const r of round.riders) {
       if (!r.alive) continue;
+      const [headX, headY] = [t.a * r.head[0] + t.e, t.d * r.head[1] + t.f];
+      if (headX < 0 || headY < 0 || headX > canvas.width || headY > canvas.height) continue;
       const name = r === round.mine ? 'You' : r.name;
       const half = ctx.measureText(name).width / 2 + 4 * dpr;
-      const x = Math.max(half, Math.min(canvas.width - half, t.a * r.head[0] + t.e));
+      const x = Math.max(half, Math.min(canvas.width - half, headX));
       const y = t.d * (r.head[1] - 2.4) + t.f;
       ctx.strokeText(name, x, Math.max(16 * dpr, y));
       ctx.fillStyle = r.color;
