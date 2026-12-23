@@ -1,7 +1,4 @@
-import { fontFaces } from './font.js';
-
 export const styles = `
-${fontFaces}
 .snake {
   --night: #0f1317;
   --orange: #f18243;
@@ -16,7 +13,7 @@ ${fontFaces}
   padding: 16px 20px 20px;
   background: radial-gradient(60% 70% at 90% 10%, #f1824338, #f1824300), radial-gradient(70% 80% at 6% 96%, #007aa56b, #007aa500), var(--night);
   color: #fff;
-  font: 500 16px/1.3 'Snake Sans', system-ui, sans-serif;
+  font: 500 16px/1.3 'Albert Sans', system-ui, sans-serif;
   user-select: none;
   -webkit-user-select: none;
 }

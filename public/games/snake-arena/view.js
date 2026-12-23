@@ -390,7 +390,7 @@ function createView({ root, me, room, send }) {
   }
 
   function label(text, x, y, px, cell, color) {
-    ctx.font = `700 ${px / cell}px 'Snake Sans', system-ui, sans-serif`;
+    ctx.font = `700 ${px / cell}px 'Albert Sans', system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.lineJoin = 'round';
     ctx.lineWidth = 3.5 / cell;
