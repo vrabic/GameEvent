@@ -54,10 +54,7 @@ const handlers = {
     if (!offline) tab.set('room', code);
     tab.set('token', token);
     if (!offline) history.replaceState(null, '', `#${code}`);
-    if (offline) {
-      if (previewed) line.send({ t: 'pick', game: previewed });
-      line.send({ t: 'bots', count: 7 });
-    }
+    if (offline) line.send({ t: 'bots', count: 7 });
   },
   room(next) {
     room = next;
