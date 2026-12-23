@@ -18,7 +18,7 @@ export const styles = `
 .rr .top { left: 50%; top: 10px; transform: translateX(-50%); font-size: 40px; line-height: 1.1; font-weight: 600; letter-spacing: -.02em;
   font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 #f8d2b0, 0 2px 0 #f18243, 0 3px 0 #a9552a, -4px 0 14px rgba(0,160,215,.75), 4px 0 22px rgba(241,130,67,.7); }
 .rr .top.hot { color: #ffb3a3; }
-.rr .map { right: 16px; bottom: 16px; width: 208px; height: 130px; }
+.rr .map { right: 72px; /* the portal's reaction button sits in the corner */ bottom: 16px; width: 208px; height: 130px; }
 .rr .feed { right: 16px; top: 68px; display: grid; gap: 5px; justify-items: end; font-size: 15px; }
 .rr .feed div { padding: 4px 12px; border-radius: 10px; background: rgba(29,37,44,.72); }
 .rr .feed .me { background: #7a4526; }
@@ -32,7 +32,7 @@ export const styles = `
 .rr .stick, .rr .fire { display: none; position: absolute; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); border-radius: 50%; pointer-events: none; }
 .rr .stick { left: 26px; width: 124px; height: 124px; }
 .rr .stick i { position: absolute; left: 35px; top: 35px; width: 54px; height: 54px; border-radius: 50%; background: linear-gradient(#8fdcf5, #007aa5); box-shadow: 0 0 22px rgba(90,190,225,.6); }
-.rr .fire { right: 30px; width: 104px; height: 104px; place-items: center; font-weight: 600; font-size: 18px; color: #151a1e;
+.rr .fire { right: 70px; width: 104px; height: 104px; place-items: center; font-weight: 600; font-size: 18px; color: #151a1e;
   background: linear-gradient(#f8d2b0, #f18243); box-shadow: 0 7px 0 #a9552a, 0 0 34px rgba(241,130,67,.45); }
 .rr .fire.on { transform: translateY(5px); box-shadow: 0 2px 0 #a9552a, 0 0 44px rgba(241,130,67,.8); }
 .rr .keys { display: inline; } .rr .thumbs { display: none; }
@@ -46,7 +46,7 @@ export const styles = `
   .rr .rank { width: 158px; left: 10px; top: 10px; padding: 5px; }
   .rr .rank li { font-size: 13px; padding: 2px 7px; gap: 6px; }
   .rr .top { font-size: 28px; left: 56%; }
-  .rr .map { width: 130px; height: 82px; right: 12px; bottom: 12px; }
+  .rr .map { width: 130px; height: 82px; right: 68px; bottom: 12px; }
   .rr .mute { right: 12px; top: 10px; padding: 0 12px; font-size: 14px; }
   .rr .feed { display: none; }
 }
