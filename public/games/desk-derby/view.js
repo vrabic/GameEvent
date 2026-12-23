@@ -1,6 +1,7 @@
 import { colorOf } from '../../palette.js';
 import { isMuted, setMuted, sounds } from '../comet-run/sound.js';
 import { buildCar, buildThing, lineOf, paintTable } from './art.js';
+import { createEngineSound } from './engine.js';
 import { BRAKE, GAS, LEFT, NITRO, RESET, RIGHT, STEP_MS, stepWorld, unpack } from './sim.js';
 import { styles } from './styles.js';
 import { tracks } from './tracks.js';
@@ -193,6 +194,17 @@ function createView({ root, me, room, send }) {
   function showSound() { sound.textContent = isMuted() ? 'Sound off' : 'Sound on'; }
   sound.addEventListener('click', () => { setMuted(!isMuted()); showSound(); sound.blur(); });
   showSound();
+
+  const engine = createEngineSound(bigScreen ? null : undefined);
+  function hearEngines() {
+    const car = cars[mine];
+    if (!car || phase === 'results') return engine.silence();
+    // On the grid the engine idles, and the gas makes it rev.
+    if (phase === 'countdown') return engine.update({ ...car, a: 0, vy: 0, vx: held & GAS ? 110 : 0, bits: held }, [], GAS);
+    engine.update(car, cars.filter((c) => c !== car), GAS);
+  }
+  const onVisibility = () => { if (document.hidden) engine.silence(); };
+  document.addEventListener('visibilitychange', onVisibility);
 
   let held = touch ? GAS : 0;
   function onKey(event) {
@@ -572,6 +584,7 @@ function createView({ root, me, room, send }) {
   let last = performance.now();
   let owed = 0;
   let nextPanels = 0;
+  let nextSound = 0;
   let frame = requestAnimationFrame(function loop(now) {
     frame = requestAnimationFrame(loop);
     const dt = Math.min(0.25, Math.max(0, now - last) / 1000);
@@ -583,6 +596,7 @@ function createView({ root, me, room, send }) {
     } else owed = 0;
     draw(phase === 'racing' ? owed / STEP_MS : 1, dt);
     updateBanner();
+    if (now > nextSound) { nextSound = now + 30; hearEngines(); }
     if (now > nextPanels) { nextPanels = now + 200; updatePanels(); }
   });
 
@@ -591,6 +605,8 @@ function createView({ root, me, room, send }) {
     onRoom,
     destroy() {
       cancelAnimationFrame(frame);
+      engine.destroy();
+      document.removeEventListener('visibilitychange', onVisibility);
       resizes.disconnect();
       removeEventListener('keydown', onKey);
       removeEventListener('keyup', onKey);

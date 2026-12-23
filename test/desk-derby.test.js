@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DeskDerby } from '../src/games/desk-derby/game.js';
 import { pointAt, tracks } from '../public/games/desk-derby/tracks.js';
+import { pitchAt, revsAt } from '../public/games/desk-derby/engine.js';
 import {
   CAR_RADIUS, FALL_TICKS, GAS, NITRO, RESET, awayFrom, createCar, pack, stepWorld, unpack,
 } from '../public/games/desk-derby/sim.js';
@@ -199,4 +200,13 @@ test('options are checked', () => {
   assert.deepEqual(DeskDerby.cleanOptions({ races: 6, laps: 5 }), { races: 6, laps: 5 });
   assert.deepEqual(DeskDerby.cleanOptions({ races: 1e9, laps: 'x' }), DeskDerby.defaults);
   assert.deepEqual(DeskDerby.cleanOptions(null), DeskDerby.defaults);
+});
+
+test('the engine note follows the speed and drops when the gear changes', () => {
+  assert.equal(revsAt(0), 0);
+  assert.ok(pitchAt(120) > pitchAt(40));
+  assert.ok(pitchAt(131) < pitchAt(129), 'shift into second gear');
+  assert.ok(pitchAt(470) > pitchAt(380));
+  assert.equal(pitchAt(-100), pitchAt(100));
+  for (let v = 0; v < 1500; v += 10) assert.ok(revsAt(v) >= 0 && revsAt(v) <= 1);
 });
