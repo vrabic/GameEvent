@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game night on the big screen</title>
+<meta name="theme-color" content="#0f1317">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./party/party.css">
+</head>
+<body class="pt-screen">
+<main id="scene"></main>
+<main id="playing" hidden>
+  <header><strong id="playing-title"></strong><span id="playing-join"></span></header>
+  <div id="stage"></div>
+</main>
+<p id="note" role="status" hidden></p>
+<button id="fullscreen" type="button">Full screen</button>
+<script type="module" src="./party/screen.js"></script>
+</body>
+</html>

@@ -61,8 +61,9 @@ One instance is one match, from "Start" to the final ranking.
   lost connection.
 
 - `onScreenConnected(screenId)` is optional. A big screen, such as a projector,
-  joined while the match runs: send it the complete public state with `sendTo`,
+  is open at the start or joins while the match runs: send it the complete public state with `sendTo`,
   never a secret. The id is not a player. `broadcast` reaches screens as well.
+  Without this method the big screen shows the players and the ranking instead.
 
 There is no snapshot method: the game decides what to send and when. Send large
 things such as a map once, and only changes per step. Connections keep messages
