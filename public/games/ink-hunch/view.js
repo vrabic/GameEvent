@@ -36,40 +36,40 @@ function createView({ root, me, room: firstRoom, send }) {
   let color = 0;
   let tool = 1; // a pen, or FILL
 
-  const game = el('div', me === null ? 'ink-hunch big' : 'ink-hunch');
-  const top = el('div', 'top');
-  const status = el('p', 'status');
-  const word = el('div', 'word');
-  const round = el('p', 'round');
+  const game = el('div', me === null ? 'ink-hunch ih-big' : 'ink-hunch');
+  const top = el('div', 'ih-top');
+  const status = el('p', 'ih-status');
+  const word = el('div', 'ih-word');
+  const round = el('p', 'ih-round');
   top.append(status, word, round);
 
-  const people = el('ul', 'roster');
+  const people = el('ul', 'ih-roster');
   people.setAttribute('aria-label', 'Players');
-  const crew = el('section', 'crew window');
+  const crew = el('section', 'ih-crew ih-window');
   crew.append(el('h2', '', 'Players'), people);
 
-  const stage = el('div', 'stage');
-  const board = el('div', 'board window');
-  const clock = el('div', 'clock');
-  const blocks = el('div', 'blocks');
+  const stage = el('div', 'ih-stage');
+  const board = el('div', 'ih-board ih-window');
+  const clock = el('div', 'ih-clock');
+  const blocks = el('div', 'ih-blocks');
   const seconds = el('b');
   blocks.append(...Array.from({ length: BLOCKS }, () => el('i')));
   clock.append(blocks, seconds);
-  const paper = el('div', 'sheet');
+  const paper = el('div', 'ih-sheet');
   const canvas = el('canvas');
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'The drawing');
-  const card = el('div', 'card');
-  const answer = el('div', 'answer');
+  const card = el('div', 'ih-card');
+  const answer = el('div', 'ih-answer');
   paper.append(canvas, card, answer);
   board.append(clock, paper);
-  const tools = el('div', 'tools');
+  const tools = el('div', 'ih-tools');
   stage.append(board, tools);
 
-  const talk = el('section', 'talk window');
-  const lines = el('ul', 'lines');
+  const talk = el('section', 'ih-talk ih-window');
+  const lines = el('ul', 'ih-lines');
   lines.setAttribute('aria-label', 'Guesses');
   lines.setAttribute('aria-live', 'polite');
   const form = el('form');
@@ -110,28 +110,28 @@ function createView({ root, me, room: firstRoom, send }) {
   // ---- tools
 
   const colorButtons = COLORS.map(([name, value], i) => {
-    const button = toolButton('color', name, () => { color = i; showTools(); });
-    const blob = el('span', 'blob');
+    const button = toolButton('ih-color', name, () => { color = i; showTools(); });
+    const blob = el('span', 'ih-blob');
     blob.style.background = value;
     button.append(blob);
     return button;
   });
   const penButtons = PENS.map(([name], i) => {
-    const button = toolButton('pen', `${name} pen`, () => { tool = i; showTools(); });
-    const blob = el('span', 'blob');
+    const button = toolButton('ih-pen', `${name} pen`, () => { tool = i; showTools(); });
+    const blob = el('span', 'ih-blob');
     blob.style.width = blob.style.height = `${[4, 10, 18, 28][i]}px`;
     button.append(blob);
     return button;
   });
-  const fill = toolButton('text', 'Fill an area', () => { tool = FILL; showTools(); });
+  const fill = toolButton('ih-text', 'Fill an area', () => { tool = FILL; showTools(); });
   fill.textContent = 'Fill';
-  const undo = toolButton('text', 'Undo', () => operate('undo'));
+  const undo = toolButton('ih-text', 'Undo', () => operate('undo'));
   undo.textContent = 'Undo';
-  const wipe = toolButton('text', 'Clear sheet', () => operate('wipe'));
+  const wipe = toolButton('ih-text', 'Clear sheet', () => operate('wipe'));
   wipe.textContent = 'Clear';
-  const colors = el('div', 'colors');
+  const colors = el('div', 'ih-colors');
   colors.append(...colorButtons);
-  const pens = el('div', 'pens');
+  const pens = el('div', 'ih-pens');
   pens.append(...penButtons, fill, undo, wipe);
   tools.append(colors, pens);
 
@@ -271,9 +271,9 @@ function createView({ root, me, room: firstRoom, send }) {
     phaseSeconds = { draw: state.seconds, choose: 15, reveal: 6 }[state.phase] ?? 60;
     if (state.phase !== 'draw') { pointer = null; batch = []; }
     if (state.phase === 'choose') {
-      addLine('turn', isDrawer() ? 'Your turn to draw' : `${nameOf(state.drawer)} draws next`);
+      addLine('ih-turn', isDrawer() ? 'Your turn to draw' : `${nameOf(state.drawer)} draws next`);
     }
-    if (state.phase === 'reveal') addLine('turn', `The word was “${state.word}”`);
+    if (state.phase === 'reveal') addLine('ih-turn', `The word was “${state.word}”`);
     // No jumping keyboards on phones: focus only where a mouse is used.
     if (state.phase === 'draw' && !form.hidden && matchMedia('(pointer: fine)').matches) input.focus();
   }
@@ -282,7 +282,7 @@ function createView({ root, me, room: firstRoom, send }) {
     const drawing = isDrawer();
     const knows = drawing || state.solved.includes(me);
     const { phase } = state;
-    stage.classList.toggle('drawer', drawing && phase === 'draw');
+    stage.classList.toggle('ih-drawer', drawing && phase === 'draw');
     tools.hidden = !(drawing && phase === 'draw');
     status.textContent = {
       alone: 'Waiting for company',
@@ -295,7 +295,7 @@ function createView({ root, me, room: firstRoom, send }) {
     const letters = secret.word ?? state.word ?? '';
     word.replaceChildren(...letters.split(' ').filter(Boolean).map((part) => {
       const group = el('span');
-      group.append(...[...part].map((letter) => letter === '_' ? el('i') : el('i', 'shown', letter)));
+      group.append(...[...part].map((letter) => letter === '_' ? el('i') : el('i', 'ih-shown', letter)));
       return group;
     }));
     word.setAttribute('role', 'img');
@@ -326,7 +326,7 @@ function createView({ root, me, room: firstRoom, send }) {
       : drawing ? 'Which one will you draw?' : 'The sheet is still empty. Sharpen your eyes.');
     card.replaceChildren(text);
     if (!secret.choices) return;
-    const choices = el('div', 'picks');
+    const choices = el('div', 'ih-picks');
     for (const choice of secret.choices) {
       const button = el('button', '', choice);
       button.type = 'button';
@@ -342,14 +342,14 @@ function createView({ root, me, room: firstRoom, send }) {
     people.replaceChildren(...ranked.map((p) => {
       const solved = state.solved.includes(p.id);
       const drawing = state.drawer === p.id;
-      const row = el('li', drawing ? 'drawing' : solved ? 'solved' : '');
-      if (!p.online) row.classList.add('away');
-      const dot = el('span', 'dot');
+      const row = el('li', drawing ? 'ih-drawing' : solved ? 'ih-solved' : '');
+      if (!p.online) row.classList.add('ih-away');
+      const dot = el('span', 'ih-dot');
       dot.style.background = colorOf(p.color);
-      row.append(dot, el('span', 'name', p.id === me ? `${p.name} (you)` : p.name), el('b', '', score(p)));
+      row.append(dot, el('span', 'ih-name', p.id === me ? `${p.name} (you)` : p.name), el('b', '', score(p)));
       const gained = state.gained?.[p.id];
       const tag = !p.online ? 'offline' : gained ? `+${gained}` : drawing ? 'drawing' : solved ? 'got it' : '';
-      if (tag) row.append(el('span', 'tag', tag));
+      if (tag) row.append(el('span', 'ih-tag', tag));
       return row;
     }));
   }
@@ -362,11 +362,11 @@ function createView({ root, me, room: firstRoom, send }) {
     const lit = Math.ceil((left / phaseSeconds) * BLOCKS);
     if (lit !== litBlocks) {
       litBlocks = lit;
-      [...blocks.children].forEach((block, i) => block.classList.toggle('on', i < lit));
+      [...blocks.children].forEach((block, i) => block.classList.toggle('ih-on', i < lit));
     }
     const text = String(Math.ceil(left));
     if (seconds.textContent !== text) seconds.textContent = text;
-    clock.classList.toggle('late', state.phase === 'draw' && left <= 10);
+    clock.classList.toggle('ih-late', state.phase === 'draw' && left <= 10);
   });
 
   return {
@@ -383,12 +383,12 @@ function createView({ root, me, room: firstRoom, send }) {
           return;
         case 'say': {
           const who = message.by === me ? 'You' : nameOf(message.by);
-          if (message.solved) addLine('solved', `${who} got it`);
-          else addLine(message.inside ? 'inside' : '', el('b', '', `${who}: `), message.text);
+          if (message.solved) addLine('ih-solved', `${who} got it`);
+          else addLine(message.inside ? 'ih-inside' : '', el('b', '', `${who}: `), message.text);
           return;
         }
         case 'note':
-          addLine('note', {
+          addLine('ih-note', {
             close: `“${message.text}” is very close`,
             slow: 'One guess at a time, please.',
             full: 'The sheet is full. Undo or clear something to go on.',
