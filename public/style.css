@@ -109,17 +109,25 @@ button:disabled, select:disabled { opacity: .5; cursor: default; }
 .side .cover { margin-top: 6px; aspect-ratio: 2 / 1; }
 .side .cover strong { font-size: 26px; }
 
+/* Only the list scrolls. The page behind stays where it is, or a swipe on a phone would move that instead. */
+@media (pointer: coarse) { html:has(#games[open]) { overflow: hidden; } }
+#games[open] { display: flex; flex-direction: column; }
 #games {
-  width: min(1080px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: clamp(14px, 2vw, 26px); overflow-y: auto;
+  width: min(1080px, calc(100% - 24px)); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); padding: clamp(14px, 2vw, 26px); overflow: hidden; touch-action: none;
   border: var(--glass-line); border-radius: 24px; background: var(--dark); color: #fff;
 }
 #games::backdrop { background: rgba(8, 11, 14, .72); }
-#games header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-#games h2 { font-size: 28px; }
-#game-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 18px 14px; }
-#game-list .cover { width: 100%; }
+#games header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; margin-bottom: 12px; }
+#games h2 { font-size: clamp(22px, 6.4vw, 28px); }
+#games header button { flex: none; }
+#game-list {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 18px 14px; min-height: 0; margin: 0 -6px; padding: 4px 6px 10px;
+  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+}
+#game-list .cover { width: 100%; touch-action: pan-y; }
 #game-list [aria-pressed=true] { border-color: var(--orange); outline: 2px solid var(--orange); }
 @media (max-width: 560px) { #game-list { grid-template-columns: 1fr 1fr; gap: 14px 10px; } #game-list .cover { padding: 8px 10px; } #game-list strong { font-size: 16px; } }
+@media (max-height: 480px) { #game-list { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } #game-list strong { font-size: 16px; } }
 
 /* lobby */
 .side { flex: 1 1 320px; padding: clamp(20px, 3vw, 44px); display: flex; flex-direction: column; gap: 20px; }
