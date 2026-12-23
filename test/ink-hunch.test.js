@@ -283,13 +283,18 @@ test('one person can play against bots', () => {
   m.until('reveal');
   assert.ok(m.inbox.get(1).some((x) => x.k === 'say'));
   const seen = new Set();
+  const received = new Map(); // how many messages each had when the drawing began
   while (!m.standings) {
+    if (m.game.phase !== 'draw') for (const id of [1, 'screen-1']) received.set(id, m.inbox.get(id).length);
     m.steps(1);
     if (m.game.phase === 'draw' && m.game.drawer !== 1) {
       seen.add(m.game.word);
       if (m.game.ticksLeft === 100) assert.ok(m.game.picture.strokes.length > 1);
-      // The person is not told what the bot draws.
-      assert.ok(!JSON.stringify(m.inbox.get(1).filter((x) => x.k !== 'state').at(-1) ?? '').includes(m.game.word));
+      // Neither the person nor a big screen is told what the bot draws. In an
+      // earlier turn, somebody may have guessed the same word by chance.
+      for (const [id, before] of received) {
+        assert.ok(!JSON.stringify(m.inbox.get(id).slice(before)).includes(m.game.word), m.game.word);
+      }
     }
   }
   assert.equal(seen.size, 7);
