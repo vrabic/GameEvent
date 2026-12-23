@@ -13,7 +13,8 @@ A game with the id `my-game` consists of
 | one import and one line in `src/games/index.js` | registers it |
 
 Everything else can live in those two folders. Browser code cannot import from
-`src/`. Tests go in `test/my-game*.test.js` and run with `npm test`.
+`src/`. Rules that both halves need go in `public/games/my-game/`, and the
+server half imports them from there (`../../../public/games/my-game/rules.js`). Tests go in `test/my-game*.test.js` and run with `npm test`.
 Code in `src/` must not use Node-only modules, because the offline preview runs
 it in the browser.
 
@@ -47,7 +48,8 @@ One instance is one match, from "Start" to the final ranking.
 - `sendTo(playerId, message)` sends to one person. Use it for anything that
   others must not see, such as the word in a drawing game: whatever is
   broadcast can be read in the browser's developer tools.
-- `finish(standings)` ends the match. Pass `[{ id, score }]`, best first.
+- `finish(standings)` ends the match. Pass `[{ id, score }]`, best first. List
+  everyone who played, also people whose connection is down at that moment.
 - `onInput` gets what the view sent, unchecked: validate every field.
 - `onPlayerConnected` is called when somebody joins late, or comes back after a
   reload. Send that person the complete state with `sendTo`. It is not called
@@ -78,7 +80,8 @@ export const view = {
 };
 ```
 
-- `root` is an empty element that fills the window. Put your styles in a
+- `root` is an empty element that fills the window below a slim bar with the
+  game's title, "Leave" and, for the host, "End match". Put your styles in a
   `<style>` inside it, or build them on the variables in `public/style.css`.
 - `me` is the player's id. `room.players` has everyone with `id`, `name`,
   `color` (an index for `colorOf` in `public/palette.js`), `bot` and `online`.
