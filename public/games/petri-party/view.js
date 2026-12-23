@@ -25,13 +25,13 @@ const CSS = `
 .petri .time { top: 14px; left: 50%; transform: translateX(-50%); padding: 2px 20px 6px; font-size: 34px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 0 #f8d2b0, 0 2px 0 #f18243, 0 3px 0 #a9552a, 0 0 20px rgba(241,130,67,.7); }
 .petri .time.last { background: #a8341f; }
-.petri .board { top: 14px; right: 14px; width: 224px; margin: 0; padding: 8px; list-style: none; box-sizing: border-box; }
-.petri .board li { display: flex; gap: 8px; align-items: center; padding: 3px 10px; border-radius: 10px; }
-.petri .board li.me { background: linear-gradient(100deg, #f8d2b0, #f18243); color: #151a1e; font-weight: 600; }
-.petri .board .rank { width: 1.3em; font-weight: 600; font-variant-numeric: tabular-nums; }
-.petri .board .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset -2px -2px 3px rgba(0,0,0,.4), inset 1px 1px 2px rgba(255,255,255,.7); }
-.petri .board .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.petri .board .score { font-weight: 600; font-variant-numeric: tabular-nums; }
+.petri .leaders { top: 14px; right: 14px; width: 224px; margin: 0; padding: 8px; list-style: none; box-sizing: border-box; }
+.petri .leaders li { display: flex; gap: 8px; align-items: center; padding: 3px 10px; border-radius: 10px; }
+.petri .leaders li.me { background: linear-gradient(100deg, #f8d2b0, #f18243); color: #151a1e; font-weight: 600; }
+.petri .leaders .rank { width: 1.3em; font-weight: 600; font-variant-numeric: tabular-nums; }
+.petri .leaders .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset -2px -2px 3px rgba(0,0,0,.4), inset 1px 1px 2px rgba(255,255,255,.7); }
+.petri .leaders .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.petri .leaders .score { font-weight: 600; font-variant-numeric: tabular-nums; }
 .petri .size { left: 14px; bottom: 18px; padding: 8px 18px 10px; }
 .petri .size b { display: block; font-size: 34px; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
 .petri .note { left: 50%; top: 24%; transform: translate(-50%, -50%); padding: 14px 24px; width: max-content; max-width: min(84%, 460px); box-sizing: border-box; text-align: center; font-size: 17px; text-wrap: balance; }
@@ -46,20 +46,20 @@ const CSS = `
 .petri .split:active { transform: translateY(6px); box-shadow: 0 2px 0 #a9552a, 0 0 36px rgba(241,130,67,.55); }
 .petri.touch .split { display: block; }
 .petri.watching .sound, .petri.watching .size, .petri.watching .split { display: none; }
-.petri.watching .board { width: 300px; font-size: 19px; }
+.petri.watching .leaders { width: 300px; font-size: 19px; }
 .petri.watching .time { left: 14px; transform: none; font-size: 48px; }
 .petri.watching .note { left: 14px; top: auto; bottom: 18px; transform: none; max-width: 30%; }
 @media (max-width: 640px) {
-  .petri .board { width: 172px; font-size: 13px; padding: 5px; }
-  .petri .board li { padding: 2px 7px; gap: 6px; }
+  .petri .leaders { width: 172px; font-size: 13px; padding: 5px; }
+  .petri .leaders li { padding: 2px 7px; gap: 6px; }
   .petri .time { left: 14px; transform: none; font-size: 26px; padding: 2px 14px 5px; }
   .petri .sound { top: 72px; }
   .petri .note { top: 32%; }
 }
 @media (max-height: 500px) {
-  .petri:not(.watching) .board { width: 168px; font-size: 13px; padding: 4px; }
-  .petri:not(.watching) .board li { padding: 1px 8px; }
-  .petri:not(.watching) .board li:nth-child(n+4):not(.me) { display: none; }
+  .petri:not(.watching) .leaders { width: 168px; font-size: 13px; padding: 4px; }
+  .petri:not(.watching) .leaders li { padding: 1px 8px; }
+  .petri:not(.watching) .leaders li:nth-child(n+4):not(.me) { display: none; }
   .petri .time { font-size: 24px; }
   .petri .note { top: auto; bottom: 14px; transform: translateX(-50%); padding: 8px 18px; font-size: 15px; max-width: 46%; }
   .petri .note b { font-size: 22px; }
@@ -96,7 +96,7 @@ function createView({ root, me, room, send }) {
   const ctx = canvas.getContext('2d');
   const font = getComputedStyle(box).fontFamily;
   const timeEl = element('div', 'panel time', box);
-  const boardEl = element('ol', 'panel board', box);
+  const boardEl = element('ol', 'panel leaders', box);
   const sizeEl = element('div', 'panel size', box);
   const sizeValue = element('b', '', sizeEl);
   const sizeBest = element('span', '', sizeEl);
