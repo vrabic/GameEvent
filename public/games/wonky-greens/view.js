@@ -198,7 +198,7 @@ function createView({ root, me, room, send }) {
       const extra = extras[i];
       extra.slipX += shown[i].x - ball.x;
       extra.slipY += shown[i].y - ball.y;
-      if (Math.hypot(extra.slipX, extra.slipY) > 110) extra.slipX = extra.slipY = 0;
+      if (Math.hypot(extra.slipX, extra.slipY) > 240) extra.slipX = extra.slipY = 0;
     });
   }
 
