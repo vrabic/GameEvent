@@ -93,7 +93,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     port: Number(process.env.PORT ?? 3000),
     questions: { dir: process.env.DATA_DIR ?? 'data', key: process.env.QUIZ_KEY, trivia: process.env.TRIVIA !== 'off' },
   });
-  console.log(`Game portal is running on http://localhost:${port}`);
-  console.log(`Quiz questions can be handed in at http://localhost:${port}/questions.html#${quizKey}`);
+  const address = (process.env.PUBLIC_URL || `http://localhost:${port}`).replace(/\/+$/, '');
+  console.log(`Game portal is running on ${address}`);
+  console.log(`Quiz questions can be handed in at ${address}/questions.html#${quizKey}`);
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => close().then(() => process.exit(0)));
 }
