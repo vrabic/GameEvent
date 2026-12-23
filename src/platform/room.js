@@ -264,6 +264,7 @@ export class Room {
     this.game = new Game({
       players: () => this.#present(),
       isHost: (id) => id === this.hostId,
+      contests: () => this.contests.list.filter((c) => c.on && c.shown).map(({ id, teams }) => ({ id, teams: [...teams] })),
       options: this.options,
       broadcast: (message) => this.#broadcast({ t: 'game', ...message }),
       sendTo: (id, message) => (this.players.get(id) ?? this.screens.get(id))?.send?.({ t: 'game', ...message }),
@@ -286,7 +287,7 @@ export class Room {
     const { bots } = games.get(this.gameId);
     return [...this.players.values()]
       .filter((p) => (p.bot ? bots : p.send))
-      .map(({ id, name, color, bot }) => ({ id, name, color, bot }));
+      .map(({ id, name, color, bot }) => ({ id, name, color, bot, teams: this.contests.shownFor(id) }));
   }
 
   // Steps the game at a steady average rate even if single timers fire late.
