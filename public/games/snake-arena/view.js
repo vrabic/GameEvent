@@ -1,7 +1,7 @@
+import { colorOf } from '../../palette.js';
 import { createModel, applyDelta } from './model.js';
 import { styles } from './styles.js';
 
-const HUES = ['#ffd54a', '#45c1f5', '#ff6b6b', '#a5e84c', '#ff97d3', '#a88cff', '#3fe0bd', '#f4f7f8', '#e84fa5', '#6d8dff', '#d3a57c', '#3fae5c'];
 const KEYS = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
   KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
@@ -13,10 +13,16 @@ const SWIPE = 22;
 const BURST_MS = 450;
 const POPUP_MS = 900;
 
-// Twelve colours, then the same twelve with bands: 24 snakes to tell apart.
-const shade = (hex, by) => `rgb(${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * by)).join(' ')})`;
-const SIDES = new Map(HUES.map((hue) => [hue, shade(hue, 0.5)]));
-const skin = (color) => ({ color: HUES[color % HUES.length], banded: Math.floor(color / HUES.length) % 2 === 1 });
+// The room's colours, with bands from the 13th seat on: easier to tell apart.
+const skin = (seat) => ({ color: colorOf(seat), banded: seat % 24 >= 12 });
+const sides = new Map(); // the darker underside of every colour
+function sideOf(hex) {
+  if (!sides.has(hex)) {
+    const [r, g, b] = [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) / 2));
+    sides.set(hex, `rgb(${r} ${g} ${b})`);
+  }
+  return sides.get(hex);
+}
 
 const ordinal = (n) => {
   const teen = n % 100 >= 11 && n % 100 <= 13;
@@ -31,6 +37,7 @@ export const view = {
   createView,
 };
 
+// me is null on the big screen: it shows the whole arena and steers nothing.
 function createView({ root, me, room, send }) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   root.innerHTML = `
@@ -163,7 +170,8 @@ function createView({ root, me, room, send }) {
     let text = '';
     if (model.phase === 'countdown') {
       title = String(Math.max(1, model.secondsLeft));
-      text = matchMedia('(pointer: coarse)').matches ? 'Swipe to steer' : 'Steer with the arrow keys or WASD';
+      if (me === null) text = 'Get ready';
+      else text = matchMedia('(pointer: coarse)').matches ? 'Swipe to steer' : 'Steer with the arrow keys or WASD';
     } else if (model.phase === 'over') {
       const top = ranking.filter((s) => s.score === ranking[0]?.score);
       title = "Time's up";
@@ -227,8 +235,8 @@ function createView({ root, me, room, send }) {
   // Shows the whole arena if it fits, otherwise the part around my snake.
   function look(w, h, t) {
     const fit = Math.min(w / (model.width + 0.8), h / (model.height + 1.2));
-    if (fit >= SMALLEST_CELL) {
-      return { cell: fit, x: (w - fit * model.width) / 2, y: (h - fit * model.height) / 2 };
+    if (fit >= SMALLEST_CELL || me === null) {
+      return { cell: fit, x: (w - fit * model.width) / 2, y: Math.min(fit * 0.4, h - fit * model.height) };
     }
     const cell = FOLLOW_CELL;
     const mySnake = model.snakes.get(me);
@@ -338,7 +346,7 @@ function createView({ root, me, room, send }) {
     layer(0.8, 0.36, '#00000066');
     layer(mine ? 1.7 : 1.3, 0, `${color}${mine ? '40' : '26'}`);
     if (mine) layer(1.06, 0.04, '#ffffff');
-    layer(0.78, 0.12, SIDES.get(color));
+    layer(0.78, 0.12, sideOf(color));
     layer(0.72, -0.04, color);
     if (banded) {
       ctx.lineCap = 'butt';
@@ -357,7 +365,7 @@ function createView({ root, me, room, send }) {
     const [hx, hy] = xy(s.body[0]);
     const [nx, ny] = xy(s.body[1]);
     const [dx, dy] = s.id === me && heading ? FACING[heading] : [hx - nx, hy - ny];
-    circle(x, y + 0.12, 0.52, SIDES.get(color));
+    circle(x, y + 0.12, 0.52, sideOf(color));
     circle(x, y - 0.04, 0.5, color);
     circle(x - 0.14, y - 0.24, 0.14, '#ffffff8c');
     for (const side of [-1, 1]) {
@@ -418,14 +426,14 @@ function createView({ root, me, room, send }) {
   // ---- steering ----
 
   function steer(dir) {
-    if (model?.phase === 'over') return;
+    if (me === null || model?.phase === 'over') return;
     heading = dir;
     send({ dir });
   }
 
   function onKey(event) {
     const dir = KEYS[event.code];
-    if (!dir || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!dir || me === null || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.target.closest?.('input, textarea, select')) return;
     event.preventDefault();
     if (!event.repeat) steer(dir);

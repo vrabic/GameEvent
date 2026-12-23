@@ -64,6 +64,11 @@ export class SnakeArenaGame {
     this.sendTo(playerId, this.#sync());
   }
 
+  /** A big screen that only watches: everything in this game is public. */
+  onScreenConnected(screenId) {
+    this.sendTo(screenId, this.#sync());
+  }
+
   onPlayerRemoved(playerId) {
     this.arena.removePlayer(playerId);
   }

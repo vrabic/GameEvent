@@ -183,6 +183,15 @@ test('someone who lost the connection stays out until they return', () => {
   assert.ok(game.arena.snakes.get(2).alive);
 });
 
+test('a big screen gets the state without becoming a player', () => {
+  const { game, sent } = match([{ id: 1, bot: true }, { id: 2, bot: true }]);
+  game.onScreenConnected('screen-1');
+  const [to, sync] = sent.at(-1);
+  assert.equal(to, 'screen-1');
+  assert.equal(sync.k, 'sync');
+  assert.equal(game.arena.snakes.size, 2);
+});
+
 test('odd input and options do no harm', () => {
   const { game } = match([{ id: 1, bot: false }, { id: 2, bot: true }]);
   for (const input of [{}, { dir: null }, { dir: {} }, { dir: '__proto__' }]) game.onInput(1, input);

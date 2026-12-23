@@ -56,7 +56,7 @@ ${fontFaces}
   pointer-events: none;
 }
 .snake-message[hidden] { display: none; }
-.snake-message strong { font-size: clamp(28px, 4.4vw, 52px); font-weight: 700; line-height: 1.05; letter-spacing: -.015em; }
+.snake-message strong { font-size: clamp(24px, 3.2vw, 42px); font-weight: 700; line-height: 1.05; letter-spacing: -.015em; }
 .snake-message span { font-size: 18px; }
 .snake-message ol { list-style: none; margin-top: 14px; display: grid; gap: 10px; width: min(340px, 78vw); }
 
