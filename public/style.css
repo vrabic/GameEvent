@@ -113,15 +113,6 @@ button:disabled, select:disabled { opacity: .5; cursor: default; }
 
 .people { flex: 2 1 340px; padding: clamp(20px, 3.4vw, 48px); display: flex; flex-direction: column; align-items: flex-start; gap: 24px; }
 #headcount { font-size: clamp(30px, 3.6vw, 46px); }
-#players { width: 100%; margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 16px 14px; }
-#players li {
-  min-height: 60px; padding: 6px 14px; display: flex; flex-direction: column; justify-content: center; line-height: 1.25;
-  border: var(--glass-line); border-radius: 18px; background: var(--glass); box-shadow: var(--glass-depth);
-}
-#players b { display: flex; align-items: center; gap: 8px; font-size: 18px; }
-#players b::before { content: ''; flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--seat); box-shadow: 0 0 10px var(--seat); }
-#players small { padding-inline-start: 20px; font-size: 14px; }
-#players .offline { opacity: .55; }
 .quiet { margin-top: auto; }
 
 #result { width: 100%; padding: clamp(16px, 2vw, 28px); border: var(--glass-line); border-radius: 24px; background: var(--glass); box-shadow: var(--glass-depth); }
