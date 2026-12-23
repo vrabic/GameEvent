@@ -11,21 +11,22 @@ const { Raster } = screen;
 
 // A match with a record of every message each player received.
 function match(count, options = {}) {
-  const m = { here: Array.from({ length: count }, (_, i) => i + 1), inbox: new Map(), standings: null };
+  const m = { here: Array.from({ length: count }, (_, i) => i + 1), inbox: new Map(), screens: ['screen-1'], standings: null };
   const deliver = (id, message) => {
     if (!m.inbox.has(id)) m.inbox.set(id, []);
-    if (m.here.includes(id)) m.inbox.get(id).push(structuredClone(message));
+    if (m.here.includes(id) || m.screens.includes(id)) m.inbox.get(id).push(structuredClone(message));
   };
   m.game = new InkHunch({
     players: () => m.here.map((id) => ({ id, name: `P${id}`, color: id, bot: false })),
     options: { ...InkHunch.defaults, ...options },
-    broadcast: (message) => m.here.forEach((id) => deliver(id, message)),
+    broadcast: (message) => [...m.here, ...m.screens].forEach((id) => deliver(id, message)),
     sendTo: deliver,
     finish: (standings) => { m.standings = standings; },
   });
   m.steps = (n) => { for (let i = 0; i < n && !m.standings; i++) m.game.step(); };
   m.until = (phase) => { for (let i = 0; i < 5000 && m.game.phase !== phase; i++) m.game.step(); };
   m.state = (id) => m.inbox.get(id).findLast((x) => x.k === 'state');
+  m.known = (id) => m.inbox.get(id).findLast((x) => x.k === 'secret' && x.word)?.word;
   m.choose = (word) => {
     m.game.choices[0] = word;
     m.game.onInput(m.game.drawer, { choose: word });
@@ -57,18 +58,21 @@ test('a masked word keeps spaces and shown letters', () => {
 test('only those entitled to it ever receive the word', () => {
   const m = match(4);
   const drawer = m.game.drawer;
-  assert.equal(m.state(drawer).choices.length, 3);
+  assert.equal(m.inbox.get(drawer).at(-1).choices.length, 3);
+  m.game.onScreenConnected('screen-1');
   const secrets = [...m.game.choices, 'lighthouse'];
   m.choose('lighthouse');
-  assert.equal(m.state(drawer).word, 'lighthouse');
+  assert.equal(m.known(drawer), 'lighthouse');
   m.game.onInput(2, { guess: 'lighthouse' });
   m.game.onInput(2, { guess: 'ha, a lighthouse' }); // chat among those who know
   m.game.onInput(3, { guess: 'lighthose' }); // near miss
   m.game.onPlayerConnected(4);
   m.steps(595);
   assert.equal(m.game.phase, 'draw');
-  assert.equal(m.state(2).word, 'lighthouse');
-  for (const id of [4]) {
+  assert.equal(m.known(2), 'lighthouse');
+  m.game.onPlayerConnected(2); // a reload
+  assert.equal(m.inbox.get(2).at(-1).word, 'lighthouse');
+  for (const id of [4, 'screen-1']) {
     const seen = JSON.stringify(m.inbox.get(id));
     for (const secret of secrets) assert.ok(!seen.includes(secret), secret);
     assert.ok(!seen.includes('lighthose'));
@@ -89,7 +93,7 @@ test('faster guesses earn more, the drawer earns by share', () => {
   m.game.onInput(3, { guess: 'camel' }); // counts once
   m.until('reveal');
   assert.deepEqual(m.state(4).gained, { 1: 50, 2: 100, 3: 70 });
-  assert.deepEqual(m.state(4).scores, { 1: 50, 2: 100, 3: 70 });
+  assert.deepEqual(m.state(4).scores, { 1: 50, 2: 100, 3: 70, 4: 0, 5: 0 });
 });
 
 test('the turn ends early when everyone has it', () => {
@@ -152,6 +156,14 @@ test('a drawer may reload, but not stay away', () => {
   m.here = [2, 3];
   m.steps(82);
   assert.equal(m.game.phase, 'reveal');
+});
+
+test('the result lists those who are only disconnected, but not those who left', () => {
+  const m = match(4, { seconds: 45 });
+  m.here = [1, 2];
+  m.game.onPlayerRemoved(4);
+  m.steps(5000);
+  assert.deepEqual(m.standings.map((s) => s.id).sort(), [1, 2, 3]);
 });
 
 test('a person left alone waits a minute, then the match ends', () => {

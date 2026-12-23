@@ -17,9 +17,10 @@ const GUESS_REFILL_TICKS = ticks(0.5);
  * One person draws a secret word, everyone else types guesses. Everybody
  * draws equally often. See docs/adding-a-game.md for the interface.
  *
- * The word must reach nobody but the drawer and those who have guessed it, so
- * the state goes out separately to each player (see #stateFor). Messages:
- *   state   everything but the drawing, which is included (ink) when it changes as a whole
+ * The word must reach nobody but the drawer and those who have guessed it.
+ * Whatever is broadcast, or sent to a big screen, is public. Messages:
+ *   state   everything public but the drawing, which is included (ink) when it changes as a whole
+ *   secret  for one player: the choices or the word of this turn
  *   ink     one drawing operation, see Picture
  *   say     a line in the guess list: by, text, or solved: true
  *   note    for one player: 'close', 'slow' or 'full'
@@ -45,7 +46,7 @@ export class InkHunch {
     this.sendTo = sendTo;
     this.finish = finish;
     this.random = random;
-    this.scores = new Map();
+    this.scores = new Map(); // everybody who takes part
     this.turnsTaken = new Map();
     this.turn = 1;
     this.usedWords = new Set();
@@ -65,6 +66,7 @@ export class InkHunch {
     this.picture = new Picture();
 
     const people = this.people();
+    for (const id of people) this.#admit(id);
     if (people.length < 2) return this.#enter('alone', ALONE_TICKS, true);
     // Whoever has drawn least is next; among equals, whoever joined first.
     const taken = (id) => this.turnsTaken.get(id) ?? 0;
@@ -76,6 +78,7 @@ export class InkHunch {
     this.turnsTaken.set(next, this.turn);
     this.choices = this.#drawWords();
     this.#enter('choose', CHOOSE_TICKS, true);
+    this.sendTo(this.drawer, { k: 'secret', choices: this.choices });
   }
 
   #drawWords() {
@@ -92,6 +95,7 @@ export class InkHunch {
     // Short words give nothing away, long ones up to three letters.
     const letters = word.replaceAll(' ', '').length;
     this.hints = letters < 4 ? 0 : Math.min(3, Math.floor(letters / 3));
+    this.sendTo(this.drawer, { k: 'secret', word });
     this.#enter('draw', ticks(this.options.seconds));
   }
 
@@ -107,7 +111,7 @@ export class InkHunch {
   #enter(phase, duration, withInk = false) {
     this.phase = phase;
     this.ticksLeft = duration;
-    this.#sendState(withInk);
+    this.broadcast(this.#state(withInk));
   }
 
   step() {
@@ -148,26 +152,31 @@ export class InkHunch {
     if (this.shown.size >= due) return;
     const hidden = [...this.word].flatMap((letter, i) => (letter === ' ' || this.shown.has(i) ? [] : [i]));
     this.shown.add(hidden[Math.floor(this.random() * hidden.length)]);
-    this.#sendState();
+    this.broadcast(this.#state());
   }
 
+  #admit(id) {
+    if (!this.scores.has(id)) this.scores.set(id, 0);
+  }
+
+  // Does nothing for a drawer who has left for good.
   #award(id, points) {
-    this.scores.set(id, (this.scores.get(id) ?? 0) + points);
+    if (this.scores.has(id)) this.scores.set(id, this.scores.get(id) + points);
   }
 
   #standings() {
-    return this.people()
-      .map((id) => ({ id, score: this.scores.get(id) ?? 0 }))
+    return [...this.scores]
+      .map(([id, score]) => ({ id, score }))
       .sort((a, b) => b.score - a.score);
   }
 
-  // ---- what each player may see
+  // ---- who may see what
 
   #knowsWord(id) {
-    return this.phase === 'reveal' || id === this.drawer || this.solved.has(id);
+    return id === this.drawer || this.solved.has(id);
   }
 
-  #stateFor(id, withInk) {
+  #state(withInk = false) {
     const state = {
       k: 'state',
       phase: this.phase,
@@ -179,17 +188,12 @@ export class InkHunch {
       solved: [...this.solved.keys()],
       scores: Object.fromEntries(this.scores),
     };
-    if (this.phase === 'choose' && id === this.drawer) state.choices = this.choices;
-    if (this.word) state.word = this.#knowsWord(id) ? this.word : mask(this.word, this.shown);
+    if (this.word) state.word = this.phase === 'reveal' ? this.word : mask(this.word, this.shown);
     if (this.phase === 'reveal') {
       state.gained = { ...Object.fromEntries(this.solved), [this.drawer]: this.drawerPoints };
     }
     if (withInk) state.ink = this.picture.strokes;
     return state;
-  }
-
-  #sendState(withInk = false) {
-    for (const id of this.people()) this.sendTo(id, this.#stateFor(id, withInk));
   }
 
   // ---- what players do
@@ -226,15 +230,24 @@ export class InkHunch {
     const points = 40 + Math.ceil((60 * this.ticksLeft) / ticks(this.options.seconds));
     this.solved.set(id, points);
     this.#award(id, points);
+    this.sendTo(id, { k: 'secret', word: this.word });
     this.broadcast({ k: 'say', by: id, solved: true });
-    this.#sendState();
+    this.broadcast(this.#state());
   }
 
   /** A player joined or came back while the match is running. */
   onPlayerConnected(playerId) {
     // Latecomers do not catch up on the turns they missed.
     if (!this.turnsTaken.has(playerId)) this.turnsTaken.set(playerId, this.turn - 1);
-    this.sendTo(playerId, this.#stateFor(playerId, true));
+    this.#admit(playerId);
+    this.sendTo(playerId, this.#state(true));
+    if (this.phase === 'choose' && playerId === this.drawer) this.sendTo(playerId, { k: 'secret', choices: this.choices });
+    if (this.phase === 'draw' && this.#knowsWord(playerId)) this.sendTo(playerId, { k: 'secret', word: this.word });
+  }
+
+  /** A big screen: anyone may look at it, so it gets the public state only. */
+  onScreenConnected(screenId) {
+    this.sendTo(screenId, this.#state(true));
   }
 
   onPlayerRemoved(playerId) {

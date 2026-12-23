@@ -29,13 +29,14 @@ export const view = {
 function createView({ root, me, room: firstRoom, send }) {
   let room = firstRoom;
   let state = null;
+  let secret = {}; // the choices or the word, if this player may know them
   let endsAt = 0;
   let phaseSeconds = 60;
   let litBlocks = -1;
   let color = 0;
   let tool = 1; // a pen, or FILL
 
-  const game = el('div', 'ink-hunch');
+  const game = el('div', me === null ? 'ink-hunch big' : 'ink-hunch');
   const top = el('div', 'top');
   const status = el('p', 'status');
   const word = el('div', 'word');
@@ -102,7 +103,9 @@ function createView({ root, me, room: firstRoom, send }) {
 
   const player = (id) => room.players.find((p) => p.id === id);
   const nameOf = (id) => player(id)?.name ?? 'Someone who left';
-  const canDraw = () => state?.phase === 'draw' && state.drawer === me;
+  // On a big screen, me is null: nobody plays there.
+  const isDrawer = () => me !== null && state?.drawer === me;
+  const canDraw = () => state?.phase === 'draw' && isDrawer();
 
   // ---- tools
 
@@ -252,6 +255,7 @@ function createView({ root, me, room: firstRoom, send }) {
   function onState(next) {
     const newPhase = next.phase !== state?.phase || next.drawer !== state?.drawer;
     state = next;
+    if (state.phase !== 'draw') secret = {};
     endsAt = performance.now() + state.ms;
     if (state.ink) {
       pointer = null;
@@ -259,23 +263,23 @@ function createView({ root, me, room: firstRoom, send }) {
       sheet.replace(state.ink);
       dirty = true;
     }
-    if (newPhase) onPhase();
     show();
+    if (newPhase) onPhase();
   }
 
   function onPhase() {
     phaseSeconds = { draw: state.seconds, choose: 15, reveal: 6 }[state.phase] ?? 60;
     if (state.phase !== 'draw') { pointer = null; batch = []; }
     if (state.phase === 'choose') {
-      addLine('turn', state.drawer === me ? 'Your turn to draw' : `${nameOf(state.drawer)} draws next`);
+      addLine('turn', isDrawer() ? 'Your turn to draw' : `${nameOf(state.drawer)} draws next`);
     }
     if (state.phase === 'reveal') addLine('turn', `The word was “${state.word}”`);
     // No jumping keyboards on phones: focus only where a mouse is used.
-    if (state.phase === 'draw' && state.drawer !== me && matchMedia('(pointer: fine)').matches) input.focus();
+    if (state.phase === 'draw' && !form.hidden && matchMedia('(pointer: fine)').matches) input.focus();
   }
 
   function show() {
-    const drawing = state.drawer === me;
+    const drawing = isDrawer();
     const knows = drawing || state.solved.includes(me);
     const { phase } = state;
     stage.classList.toggle('drawer', drawing && phase === 'draw');
@@ -283,18 +287,19 @@ function createView({ root, me, room: firstRoom, send }) {
     status.textContent = {
       alone: 'Waiting for company',
       choose: drawing ? 'Pick what you will draw' : `${nameOf(state.drawer)} is picking a word`,
-      draw: drawing ? 'Draw this, no letters or numbers' : knows ? 'You got it!' : `What is ${nameOf(state.drawer)} drawing?`,
+      draw: drawing ? 'Draw this, no letters or numbers' : knows ? 'You got it' : `What is ${nameOf(state.drawer)} drawing?`,
       reveal: 'Time to look at it together',
     }[phase];
     round.textContent = state.turns > 1 ? `Round ${state.turn} of ${state.turns}` : 'Ink Hunch';
 
-    word.replaceChildren(...(phase === 'draw' || phase === 'reveal' ? state.word : '').split(' ').filter(Boolean).map((part) => {
+    const letters = secret.word ?? state.word ?? '';
+    word.replaceChildren(...letters.split(' ').filter(Boolean).map((part) => {
       const group = el('span');
       group.append(...[...part].map((letter) => letter === '_' ? el('i') : el('i', 'shown', letter)));
       return group;
     }));
     word.setAttribute('role', 'img');
-    word.setAttribute('aria-label', (state.word ?? '').replaceAll('_', 'blank '));
+    word.setAttribute('aria-label', letters.replaceAll('_', 'blank '));
 
     card.hidden = phase === 'draw' || phase === 'reveal';
     if (!card.hidden) showCard(drawing);
@@ -303,26 +308,26 @@ function createView({ root, me, room: firstRoom, send }) {
       const count = state.solved.length;
       const mine = state.gained[me] ?? 0;
       answer.textContent = `${count === 0 ? 'Nobody' : count === 1 ? 'One person' : `${count} people`} guessed it. `
-        + (mine ? `You earn ${mine} points.` : 'No points for you this time.');
+        + (me === null ? '' : mine ? `You earn ${mine} points.` : 'No points for you this time.');
     }
     input.disabled = phase !== 'draw' || drawing;
-    form.hidden = drawing && phase !== 'reveal';
+    form.hidden = me === null || (drawing && phase !== 'reveal');
     input.placeholder = phase !== 'draw' ? 'Wait a moment' : knows ? 'Chat with those who know' : 'Type your guess';
     form.lastChild.textContent = knows ? 'Send' : 'Guess';
     showPeople();
   }
 
   function showCard(drawing) {
-    const key = `${state.phase} ${state.drawer} ${drawing}`;
+    const key = `${state.phase} ${state.drawer} ${secret.choices}`;
     if (card.dataset.key === key) return;
     card.dataset.key = key;
     const text = el('p', '', state.phase === 'alone'
       ? 'This game needs at least two people. It goes on as soon as somebody joins.'
       : drawing ? 'Which one will you draw?' : 'The sheet is still empty. Sharpen your eyes.');
     card.replaceChildren(text);
-    if (!drawing || !state.choices) return;
+    if (!secret.choices) return;
     const choices = el('div', 'picks');
-    for (const choice of state.choices) {
+    for (const choice of secret.choices) {
       const button = el('button', '', choice);
       button.type = 'button';
       button.addEventListener('click', () => send({ choose: choice }));
@@ -368,19 +373,23 @@ function createView({ root, me, room: firstRoom, send }) {
     onMessage(message) {
       switch (message.k) {
         case 'state': return onState(message);
+        case 'secret':
+          secret = message;
+          if (state) show();
+          return;
         case 'ink':
           // The drawer has already drawn it.
-          if (state?.drawer !== me) change(message);
+          if (!isDrawer()) change(message);
           return;
         case 'say': {
           const who = message.by === me ? 'You' : nameOf(message.by);
-          if (message.solved) addLine('solved', `${who} got it!`);
+          if (message.solved) addLine('solved', `${who} got it`);
           else addLine(message.inside ? 'inside' : '', el('b', '', `${who}: `), message.text);
           return;
         }
         case 'note':
           addLine('note', {
-            close: `“${message.text}” is very close!`,
+            close: `“${message.text}” is very close`,
             slow: 'One guess at a time, please.',
             full: 'The sheet is full. Undo or clear something to go on.',
           }[message.note]);

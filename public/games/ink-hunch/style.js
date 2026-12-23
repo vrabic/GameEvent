@@ -118,5 +118,6 @@ export const style = `
   .ink-hunch .tools .pens button { min-width: 38px; }
   .ink-hunch .tools button.text { padding: 0 8px; }
 }
+@media (min-width: 1500px) { .ink-hunch.big { zoom: 1.4; } }
 @media (prefers-reduced-motion: reduce) { .ink-hunch button { transition: none; } }
 `;
