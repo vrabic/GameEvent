@@ -30,7 +30,7 @@ const HTML = `
 .sf .mute { margin-left: auto; color: #fff; font: inherit; pointer-events: auto; }
 .sf .feed { position: absolute; left: 14px; top: 70px; display: grid; gap: 3px; pointer-events: none; font-size: 15px; text-shadow: 0 0 4px #0f1317, 0 1px 3px #0f1317; }
 .sf .feed b { font-weight: 600; }
-.sf .map { position: absolute; right: 14px; bottom: 18px; pointer-events: none; image-rendering: pixelated; border-radius: 6px; padding: 0; }
+.sf .map { position: absolute; right: 14px; bottom: 72px; pointer-events: none; image-rendering: pixelated; border-radius: 6px; padding: 0; }
 .sf .big { position: absolute; left: 0; right: 0; top: 22%; padding: 0 16px; text-align: center; font-size: clamp(44px, 9vw, 96px); line-height: 1; pointer-events: none;
   text-shadow: 0 1px 0 #f8d2b0, 0 2px 0 #f18243, 0 3px 0 #d9753c, 0 4px 0 #a9552a, 0 10px 30px rgb(0 0 0 / .7), 0 0 40px rgb(241 130 67 / .6); }
 .sf .big small { display: block; margin-top: 14px; font-size: clamp(16px, 2.2vw, 22px); line-height: 1.3; text-shadow: 0 0 6px #0f1317, 0 0 6px #0f1317, 0 0 12px #0f1317; }
@@ -50,7 +50,7 @@ const HTML = `
 .sf .pad .right::after { rotate: 90deg; } .sf .pad .down::after { rotate: 180deg; } .sf .pad .left::after { rotate: 270deg; }
 .sf .pad i.on { background: #f18243; }
 .sf .pad .up { left: 54px; top: 0; } .sf .pad .left { left: 0; top: 54px; } .sf .pad .right { right: 0; top: 54px; } .sf .pad .down { left: 54px; bottom: 0; }
-.sf .drop { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(44px, env(safe-area-inset-bottom)); width: 108px; height: 108px; padding: 0;
+.sf .drop { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: calc(72px + env(safe-area-inset-bottom)); width: 108px; height: 108px; padding: 0;
   border: 1px solid #f8d2b0; border-radius: 50%; background: linear-gradient(135deg, #f49b67, #f18243 50%, #d9753c); color: #151a1e; font: inherit; font-size: 19px;
   box-shadow: 0 6px 0 #a9552a, 0 0 30px rgb(241 130 67 / .45); opacity: .92; touch-action: none; }
 .sf .drop:active { translate: 0 4px; box-shadow: 0 2px 0 #a9552a; }
