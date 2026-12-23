@@ -1,32 +1,21 @@
 import { createModel, applyDelta } from './model.js';
 import { styles } from './styles.js';
 
-const HUES = ['#ffd23e', '#4cc4ff', '#ff6f5e', '#a8e838', '#ff94d0', '#b394ff', '#ff9a3c', '#3fe0c5', '#f8f8f0', '#e0489c', '#6c88ff', '#d8a070'];
+const HUES = ['#ffd54a', '#45c1f5', '#ff6b6b', '#a5e84c', '#ff97d3', '#a88cff', '#3fe0bd', '#f4f7f8', '#e84fa5', '#6d8dff', '#d3a57c', '#3fae5c'];
 const KEYS = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
   KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
 };
 const FACING = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const SMALLEST_CELL = 11; // below this the camera zooms in and follows you
-const FOLLOW_CELL = 18;
-const PX = 8; // the arena is drawn like old sprites: 8 x 8 pixels per cell
-const SPRITE = [
-  '....gg..',
-  '...sg...',
-  '.rrsrrr.',
-  'rwrrrrrd',
-  'rwrrrrrd',
-  'rrrrrrrd',
-  '.rrrrrd.',
-  '..rddd..',
-];
-const APPLE = { r: '#ff4d4d', d: '#b3242f', w: '#ffd9d0', s: '#8a5a34', g: '#7fd650' };
-const GOLDEN = { r: '#ffd23e', d: '#d08a1c', w: '#ffffff', s: '#8a5a34', g: '#7fd650' };
+const FOLLOW_CELL = 17;
 const SWIPE = 22;
 const BURST_MS = 450;
 const POPUP_MS = 900;
 
 // Twelve colours, then the same twelve with bands: 24 snakes to tell apart.
+const shade = (hex, by) => `rgb(${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * by)).join(' ')})`;
+const SIDES = new Map(HUES.map((hue) => [hue, shade(hue, 0.5)]));
 const skin = (color) => ({ color: HUES[color % HUES.length], banded: Math.floor(color / HUES.length) % 2 === 1 });
 
 const ordinal = (n) => {
@@ -36,8 +25,8 @@ const ordinal = (n) => {
 const points = (n) => `${n} ${n === 1 ? 'point' : 'points'}`;
 
 export const view = {
-  about: 'Everyone shares one garden. Eat apples to grow and make the others run into you. If you crash, you are back three seconds later.',
-  scoring: 'One point for an apple, five for a golden apple and five when someone crashes into you.',
+  about: 'Everyone shares one arena. Collect orbs to grow and make the others run into you. If you crash, you are back three seconds later.',
+  scoring: 'One point for an orb, five for a golden one and five when someone crashes into you.',
   options: [{ key: 'minutes', label: 'Minutes', values: [2, 3, 5] }],
   createView,
 };
@@ -70,8 +59,6 @@ function createView({ root, me, room, send }) {
   let effects = [];
   let camera = null;
   let ground = null;
-  const art = document.createElement('canvas');
-  const g = art.getContext('2d');
   let messageKey = '';
   let boardKey = '';
   let frame = 0;
@@ -153,7 +140,7 @@ function createView({ root, me, room, send }) {
     const swatch = document.createElement('i');
     const { color, banded } = skinOf(s.id);
     swatch.className = 'snake-skin';
-    swatch.style.background = banded ? `linear-gradient(90deg, ${color} 35%, #0b0d12 35% 65%, ${color} 65%)` : color;
+    swatch.style.background = banded ? `linear-gradient(90deg, ${color} 35%, #1b2329 35% 65%, ${color} 65%)` : color;
     const cells = [rank, nameOf(s.id), s.score].map((text) => {
       const span = document.createElement('span');
       span.textContent = text;
@@ -191,7 +178,6 @@ function createView({ root, me, room, send }) {
     if (key === messageKey) return;
     messageKey = key;
     message.hidden = !title;
-    message.toggleAttribute('data-over', model.phase === 'over');
     const strong = document.createElement('strong');
     const span = document.createElement('span');
     strong.textContent = title;
@@ -206,118 +192,122 @@ function createView({ root, me, room, send }) {
 
   // ---- drawing ----
 
-  // Everything in the arena is made of whole pixels. The picture is built at
-  // the next whole multiple of its size and only then fitted to the screen, so
-  // all pixels stay equally large.
-
-  const xy = (cell) => [(cell % model.width) * PX + PX / 2, Math.floor(cell / model.width) * PX + PX / 2];
-  const between = (a, b, t) => [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t)];
+  const xy = (cell) => [cell % model.width + 0.5, Math.floor(cell / model.width) + 0.5];
+  const between = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
   function draw(now) {
     frame = requestAnimationFrame(draw);
     if (!model) return;
     const ratio = Math.min(devicePixelRatio || 1, 2);
-    const w = Math.round(stage.clientWidth * ratio);
-    const h = Math.round(stage.clientHeight * ratio);
+    const w = stage.clientWidth;
+    const h = stage.clientHeight;
     if (!w || !h) return;
-    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
-
-    const t = model.phase === 'playing' ? Math.min(1, (now - tickedAt) / model.tickMs) : 1;
-    const { x, y, across, down, scale, zoom } = look(w, h, ratio, t);
-    if (art.width !== across * zoom || art.height !== down * zoom) {
-      Object.assign(art, { width: across * zoom, height: down * zoom });
+    if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
+      canvas.width = Math.round(w * ratio);
+      canvas.height = Math.round(h * ratio);
     }
-    g.setTransform(zoom, 0, 0, zoom, -x * zoom, -y * zoom);
-    drawGround();
+    const t = model.phase === 'playing' ? Math.min(1, (now - tickedAt) / model.tickMs) : 1;
+    const { cell, x, y } = look(w, h, t);
+
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    ctx.translate(x, y);
+    ctx.scale(cell, cell); // from here on, one unit is one cell
+    drawGround(cell * ratio);
     for (const [at, kind] of model.food) drawFood(at, kind, now);
     const snakes = [...model.snakes.values()].filter((s) => s.body.length);
     snakes.sort((a, b) => (a.id === me) - (b.id === me)); // mine on top
     for (const s of snakes) drawSnake(s, t);
     effects = effects.filter((e) => now - e.from < (e.text ? POPUP_MS : BURST_MS));
     for (const e of effects) if (e.body) drawBurst(e, (now - e.from) / BURST_MS);
-
-    const left = Math.floor((w - across * scale) / 2);
-    const top = Math.floor((h - down * scale) / 2);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    ctx.imageSmoothingEnabled = scale !== zoom;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(art, left, top, across * scale, down * scale);
-
-    // Text goes on top at full resolution, so small names stay readable.
-    const at = ([ax, ay]) => [left + (ax - x) * scale, top + (ay - y) * scale];
-    for (const s of snakes) drawName(s, at(headOf(s, t)), ratio, scale, w, top);
-    for (const e of effects) if (e.text) drawPopup(e, at(xy(e.cell)), (now - e.from) / POPUP_MS, ratio);
+    for (const s of snakes) drawName(s, t, cell);
+    for (const e of effects) if (e.text) drawPopup(e, (now - e.from) / POPUP_MS, cell);
   }
 
-  // Which part of the arena to show, in arena pixels: all of it if it fits,
-  // otherwise the part around my snake. The wall adds half a cell all round.
-  function look(w, h, ratio, t) {
-    const wall = PX / 2;
-    const fullW = model.width * PX + 2 * wall;
-    const fullH = model.height * PX + 2 * wall;
-    const fit = Math.min(w / fullW, h / fullH);
-    if (fit * PX >= SMALLEST_CELL * ratio) {
-      return { x: -wall, y: -wall, across: fullW, down: fullH, scale: fit, zoom: Math.min(4, Math.ceil(fit)) };
+  // Shows the whole arena if it fits, otherwise the part around my snake.
+  function look(w, h, t) {
+    const fit = Math.min(w / (model.width + 0.8), h / (model.height + 1.2));
+    if (fit >= SMALLEST_CELL) {
+      return { cell: fit, x: (w - fit * model.width) / 2, y: (h - fit * model.height) / 2 };
     }
-    const zoom = Math.max(1, Math.round((FOLLOW_CELL * ratio) / PX));
+    const cell = FOLLOW_CELL;
     const mySnake = model.snakes.get(me);
-    const target = mySnake?.body.length ? headOf(mySnake, t) : camera ?? [fullW / 2, fullH / 2];
-    const ease = calm.matches || !camera ? 1 : 0.18;
-    camera = camera ? camera.map((c, i) => c + (target[i] - c) * ease) : [...target];
-    const span = (size, full, center) => {
-      const shown = Math.min(full, Math.ceil(size / zoom));
-      return [Math.round(Math.max(-wall, Math.min(full - wall - shown, center - shown / 2))), shown];
+    const target = mySnake?.body.length ? headOf(mySnake, t) : camera ?? [model.width / 2, model.height / 2];
+    camera = camera ? between(camera, target, calm.matches ? 1 : 0.18) : target;
+    const slide = (size, cells, center) => {
+      const full = cells * cell;
+      return full <= size ? (size - full) / 2 : Math.min(0, Math.max(size - full, size / 2 - center * cell));
     };
-    const [x, across] = span(w, fullW, camera[0]);
-    const [y, down] = span(h, fullH, camera[1]);
-    return { x, y, across, down, scale: zoom, zoom };
+    return { cell, x: slide(w, model.width, camera[0]), y: slide(h, model.height, camera[1]) };
   }
 
-  // Lawn and brick wall never change, so they are painted once.
-  function drawGround() {
-    const wall = PX / 2;
-    if (!ground) {
-      const { width, height } = model;
-      ground = document.createElement('canvas');
-      ground.width = width * PX + 2 * wall;
-      ground.height = height * PX + 2 * wall;
-      const p = ground.getContext('2d');
-      p.fillStyle = '#7a2b22';
-      p.fillRect(0, 0, ground.width, ground.height);
-      p.fillStyle = '#c8553d';
-      for (let y = 0; y < ground.height; y += 4) {
-        for (let x = (y / 4) % 2 ? -4 : 0; x < ground.width; x += 8) p.fillRect(x, y, 7, 3);
+  // The floor never changes, so it is painted once per size.
+  function drawGround(scale) {
+    const { width, height } = model;
+    if (ground?.scale !== scale) {
+      const image = document.createElement('canvas');
+      image.width = Math.ceil(width * scale);
+      image.height = Math.ceil(height * scale);
+      const g = image.getContext('2d');
+      g.scale(scale, scale);
+      g.fillStyle = '#121b21';
+      g.fillRect(0, 0, width, height);
+      const light = (x, y, r, color) => {
+        const glow = g.createRadialGradient(x, y, 0, x, y, r);
+        glow.addColorStop(0, color);
+        glow.addColorStop(1, color.slice(0, 7) + '00');
+        g.fillStyle = glow;
+        g.fillRect(0, 0, width, height);
+      };
+      light(width * 0.12, height, width * 0.6, '#007aa570');
+      light(width * 0.9, 0, width * 0.45, '#f1824338');
+      g.strokeStyle = '#7fd4f0';
+      for (const [every, alpha] of [[1, 0.07], [5, 0.13]]) {
+        g.globalAlpha = alpha;
+        g.lineWidth = every === 1 ? 0.05 : 0.07;
+        g.beginPath();
+        for (let x = every; x < width; x += every) { g.moveTo(x, 0); g.lineTo(x, height); }
+        for (let y = every; y < height; y += every) { g.moveTo(0, y); g.lineTo(width, y); }
+        g.stroke();
       }
-      p.translate(wall, wall);
-      p.fillStyle = '#14301f';
-      p.fillRect(0, 0, width * PX, height * PX);
-      p.fillStyle = '#173724';
-      for (let y = 0; y < height; y++) for (let x = y % 2; x < width; x += 2) p.fillRect(x * PX, y * PX, PX, PX);
-      p.fillStyle = '#28573a'; // tufts of grass, always in the same places
-      for (let cell = 0; cell < width * height; cell++) {
-        const n = (cell * 7919 + 13) % 101;
-        if (n > 5) continue;
-        const [x, y] = [(cell % width) * PX + n, Math.floor(cell / width) * PX + 3];
-        p.fillRect(x, y, 1, 2);
-        p.fillRect(x + 1, y + 1, 1, 2);
-        p.fillRect(x + 2, y, 1, 2);
-      }
+      ground = { scale, image };
     }
-    g.imageSmoothingEnabled = false;
-    g.drawImage(ground, -wall, -wall);
+    ctx.fillStyle = '#0a3c50'; // the slab's front edge gives the arena depth
+    ctx.fillRect(-0.12, height, width + 0.24, 0.55);
+    ctx.drawImage(ground.image, 0, 0, ground.image.width / scale, ground.image.height / scale);
+    ctx.lineJoin = 'round';
+    for (const [w, color] of [[0.7, '#45c1f526'], [0.36, '#45c1f54d'], [0.14, '#bfeeff']]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = w;
+      ctx.strokeRect(0, 0, width, height);
+    }
   }
 
   function drawFood(at, kind, now) {
-    const [cx, cy] = xy(at);
+    const [x, y] = xy(at);
     const golden = kind === 'golden';
-    const bob = golden && !calm.matches && Math.floor(now / 250) % 2 ? 1 : 0;
-    const colors = golden ? GOLDEN : APPLE;
-    SPRITE.forEach((line, y) => [...line].forEach((key, x) => {
-      if (key === '.') return;
-      g.fillStyle = colors[key];
-      g.fillRect(cx - PX / 2 + x, cy - PX / 2 + y - bob, 1, 1);
-    }));
+    const float = calm.matches ? 0 : Math.sin(now / 320 + at) * 0.06;
+    const r = golden ? 0.5 : 0.34;
+    const top = y - 0.1 + float;
+    circle(x, y + 0.34, r * 0.8, '#00000059');
+    circle(x, top, r * 2, golden ? '#ffd54a2e' : '#f1824329');
+    circle(x, top + 0.08, r, golden ? '#b9821a' : '#a9471d');
+    circle(x, top, r * 0.94, golden ? '#ffd54a' : '#f18243');
+    circle(x - r * 0.3, top - r * 0.34, r * 0.3, '#ffffffd9');
+    if (golden) {
+      ctx.strokeStyle = '#fff2c4';
+      ctx.lineWidth = 0.07;
+      ctx.beginPath();
+      ctx.ellipse(x, top, 0.85, 0.28, -0.35, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  function circle(x, y, r, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   const headOf = (s, t) => {
@@ -325,99 +315,104 @@ function createView({ root, me, room, send }) {
     return was ? between(xy(was.head), xy(s.body[0]), t) : xy(s.body[0]);
   };
 
-  // The middle of each body part, head first, sliding along the snake's path.
-  function partsOf(s, t) {
+  function tracePath(s, t, lift) {
     const was = before.get(s.id);
-    return s.body.map((cell, i) => {
-      const from = was ? s.body[i + 1] ?? was.tail : cell;
-      return between(xy(from), xy(cell), t);
-    });
+    const to = ([x, y]) => ctx.lineTo(x, y + lift);
+    ctx.beginPath();
+    to(headOf(s, t));
+    for (const cell of s.body.slice(1)) to(xy(cell));
+    if (was && was.tail !== s.body.at(-1)) to(between(xy(was.tail), xy(s.body.at(-1)), t));
   }
 
+  // A tube lit from above: shadow, glow, dark underside, colour, shine.
   function drawSnake(s, t) {
     const { color, banded } = skinOf(s.id);
     const mine = s.id === me;
-    const parts = partsOf(s, t);
-    // Corners: between two parts the body follows the cell they share.
-    const bends = s.body.slice(1).map(xy);
-    const line = parts.flatMap((part, i) => (i < bends.length ? [part, bends[i]] : [part]));
-    const trace = (half, fill) => {
-      g.fillStyle = fill;
-      for (let i = 1; i < line.length; i++) {
-        const [ax, ay] = line[i - 1];
-        const [bx, by] = line[i];
-        g.fillRect(Math.min(ax, bx) - half, Math.min(ay, by) - half, Math.abs(ax - bx) + 2 * half, Math.abs(ay - by) + 2 * half);
-      }
+    const layer = (width, lift, style) => {
+      tracePath(s, t, lift);
+      ctx.lineWidth = width;
+      ctx.strokeStyle = style;
+      ctx.stroke();
     };
-    trace(4, mine ? '#ffffff' : '#0b0d12');
-    trace(3, color);
-    parts.forEach(([x, y], i) => {
-      if (i === 0) return;
-      if (banded && i % 2) {
-        g.fillStyle = '#0b0d12';
-        g.fillRect(x - 2, y - 2, 4, 4);
-      } else {
-        g.fillStyle = '#ffffff88';
-        g.fillRect(x - 2, y - 2, 2, 1);
-      }
-    });
-    drawHead(s, parts[0], color, mine);
+    ctx.lineJoin = ctx.lineCap = 'round';
+    layer(0.8, 0.36, '#00000066');
+    layer(mine ? 1.7 : 1.3, 0, `${color}${mine ? '40' : '26'}`);
+    if (mine) layer(1.06, 0.04, '#ffffff');
+    layer(0.78, 0.12, SIDES.get(color));
+    layer(0.72, -0.04, color);
+    if (banded) {
+      ctx.lineCap = 'butt';
+      ctx.setLineDash([0.4, 0.8]);
+      ctx.lineDashOffset = -0.8;
+      layer(0.72, -0.04, '#151a1ed9');
+      ctx.setLineDash([]);
+      ctx.lineCap = 'round';
+    }
+    layer(0.13, -0.22, '#ffffff8c');
+    drawHead(s, t, color);
   }
 
-  function drawHead(s, [x, y], color, mine) {
-    const a = xy(s.body[0]);
-    const b = xy(s.body[1]);
-    const [dx, dy] = mine && heading ? FACING[heading] : [Math.sign(a[0] - b[0]), Math.sign(a[1] - b[1])];
-    g.fillStyle = mine ? '#ffffff' : '#0b0d12';
-    g.fillRect(x - 5, y - 4, 10, 8);
-    g.fillRect(x - 4, y - 5, 8, 10);
-    g.fillStyle = color;
-    g.fillRect(x - 4, y - 4, 8, 8);
-    // Two 3 x 3 eyes; the pupils sit on the side the snake is heading for.
-    for (const side of [-1, 0]) {
-      const ex = dx ? x - 1 : x + side * 4 + (side ? 0 : 1);
-      const ey = dy ? y - 1 : y + side * 4 + (side ? 0 : 1);
-      g.fillStyle = '#ffffff';
-      g.fillRect(ex, ey, 3, 3);
-      g.fillStyle = '#0b0d12';
-      g.fillRect(dx > 0 || !dx ? ex + 1 : ex, dy > 0 || !dy ? ey + 1 : ey, 2, 2);
+  function drawHead(s, t, color) {
+    const [x, y] = headOf(s, t);
+    const [hx, hy] = xy(s.body[0]);
+    const [nx, ny] = xy(s.body[1]);
+    const [dx, dy] = s.id === me && heading ? FACING[heading] : [hx - nx, hy - ny];
+    circle(x, y + 0.12, 0.52, SIDES.get(color));
+    circle(x, y - 0.04, 0.5, color);
+    circle(x - 0.14, y - 0.24, 0.14, '#ffffff8c');
+    for (const side of [-1, 1]) {
+      const ex = x + dx * 0.16 - dy * 0.24 * side;
+      const ey = y - 0.04 + dy * 0.16 + dx * 0.24 * side;
+      circle(ex, ey, 0.2, '#ffffff');
+      circle(ex + dx * 0.07, ey + dy * 0.07, 0.11, '#0b1013');
     }
   }
 
   function drawBurst({ body, color }, t) {
-    const far = Math.round(t * 3) * 4; // jumps in a few steps, like old explosions
-    const size = t < 0.4 ? 4 : t < 0.75 ? 3 : 2;
+    ctx.globalAlpha = 1 - t;
+    ctx.fillStyle = color;
     body.forEach((cell, i) => {
       const [x, y] = xy(cell);
-      g.fillStyle = i % 2 ? '#ffffff' : color;
-      const [dx, dy] = [[1, 1], [-1, 1], [1, -1], [-1, -1]][i % 4];
-      g.fillRect(x + dx * far - 2, y + dy * far - 2, size, size);
+      const angle = i * 2.4;
+      ctx.beginPath();
+      ctx.arc(x + Math.cos(angle) * t * 1.4, y + Math.sin(angle) * t * 1.4, 0.38 * (1 - t * 0.6), 0, Math.PI * 2);
+      ctx.fill();
     });
+    ctx.globalAlpha = 1;
   }
 
-  function label(text, x, y, size, ratio, color) {
-    ctx.font = `${size * ratio}px 'Snake Pixel', monospace`;
+  function label(text, x, y, px, cell, color) {
+    ctx.font = `700 ${px / cell}px 'Snake Sans', system-ui, sans-serif`;
     ctx.textAlign = 'center';
-    ctx.lineJoin = 'miter';
-    ctx.lineWidth = 4 * ratio;
-    ctx.strokeStyle = '#0b0d12';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3.5 / cell;
+    ctx.strokeStyle = '#0f1317d9';
     ctx.strokeText(text, x, y);
     ctx.fillStyle = color;
     ctx.fillText(text, x, y);
   }
 
-  function drawName(s, [x, y], ratio, scale, w, top) {
-    if (x < 0 || y < 0 || x > w || y > canvas.height) return;
-    const mine = s.id === me;
-    const text = mine ? 'YOU' : nameOf(s.id);
-    const half = (text.length * 8 * ratio) / 2 + 4 * ratio;
-    const above = y - top > 22 * ratio;
-    label(text, Math.max(half, Math.min(w - half, x)), above ? y - 7 * scale : y + 7 * scale + 8 * ratio, 8, ratio, mine ? '#ffffff' : skinOf(s.id).color);
+  const offScreen = (x, y) => {
+    const m = ctx.getTransform();
+    const [sx, sy] = [m.a * x + m.e, m.d * y + m.f];
+    return sx < 0 || sy < 0 || sx > canvas.width || sy > canvas.height;
+  };
+
+  function drawName(s, t, cell) {
+    const [x, y] = headOf(s, t);
+    const isMe = s.id === me;
+    if (offScreen(x, y)) return;
+    const above = y > 2 ? y - 0.95 : y + 1.7;
+    ctx.globalAlpha = isMe ? 1 : 0.85;
+    label(isMe ? 'You' : nameOf(s.id), Math.min(model.width - 1.5, Math.max(1.5, x)), above, isMe ? 15 : 12, cell, isMe ? '#ffffff' : skinOf(s.id).color);
+    ctx.globalAlpha = 1;
   }
 
-  function drawPopup({ text }, [x, y], t, ratio) {
-    const rise = calm.matches ? 0 : Math.round(t * 4) * 6;
-    label(text, x + 22 * ratio, y - (4 + rise) * ratio, 12, ratio, '#ffd23e');
+  function drawPopup({ text, cell: at }, t, cell) {
+    const [x, y] = xy(at);
+    ctx.globalAlpha = Math.min(1, 2 - t * 2);
+    label(text, x + 1.2, y - 0.3 - (calm.matches ? 0 : t * 1.6), 18, cell, '#ffb487');
+    ctx.globalAlpha = 1;
   }
 
   // ---- steering ----

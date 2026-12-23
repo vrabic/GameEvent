@@ -3,78 +3,92 @@ import { fontFaces } from './font.js';
 export const styles = `
 ${fontFaces}
 .snake {
-  --night: #0b0d12;
-  --ink: #f8f8f0;
-  --soft: #9aa3b5;
-  --red: #ff4d4d;
-  --gold: #ffd23e;
+  --night: #0f1317;
+  --orange: #f18243;
+  --glass: linear-gradient(135deg, #ffffff26, #ffffff0a);
+  --edge: 1px solid #ffffff3d;
+  --lift: inset 0 1px 0 #ffffff66, 0 5px 0 -1px #0a3c50e6, 0 16px 28px #00000073;
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 264px;
-  gap: 12px 16px;
-  padding: 14px 16px 16px;
-  background: var(--night);
-  color: var(--ink);
-  font: 400 12px/1.5 'Snake Pixel', ui-monospace, monospace;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 248px;
+  gap: 14px 20px;
+  padding: 16px 20px 20px;
+  background: radial-gradient(60% 70% at 90% 10%, #f1824338, #f1824300), radial-gradient(70% 80% at 6% 96%, #007aa56b, #007aa500), var(--night);
+  color: #fff;
+  font: 500 16px/1.3 'Snake Sans', system-ui, sans-serif;
   user-select: none;
   -webkit-user-select: none;
 }
 .snake * { box-sizing: border-box; min-width: 0; }
 .snake p, .snake ol { margin: 0; padding: 0; }
 
-.snake-hud { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 32px; }
-.snake-clock { font-size: 24px; line-height: 1; }
-.snake-clock[data-hurry] { color: var(--red); }
-.snake-mine { font-size: 16px; color: var(--gold); }
-.snake-place { color: var(--soft); }
+.snake-hud { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 26px; font-variant-numeric: tabular-nums; }
+.snake-clock {
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -.02em;
+  text-shadow: 0 1px 0 #f8d2b0, 0 2px 0 #f49b67, 0 3px 0 #d9753c, -4px 0 14px #00a0d7bf, 4px 0 22px #f18243b3;
+}
+.snake-clock[data-hurry] { color: #ffd9c2; }
+.snake-mine { font-size: 22px; font-weight: 700; }
+.snake-place { color: #c5cacb; font-size: 18px; }
 
 .snake-stage { position: relative; touch-action: none; }
 .snake-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .snake-message {
   position: absolute;
-  inset: 0;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
   display: grid;
-  place-content: center;
   justify-items: center;
-  gap: 14px;
-  padding: 16px;
+  gap: 6px;
+  width: max-content;
+  max-width: 94%;
+  padding: 22px 34px 24px;
+  border: var(--edge);
+  border-radius: 24px;
+  background: linear-gradient(135deg, #2b3a44d9, #141b20d9);
+  box-shadow: var(--lift);
   text-align: center;
   pointer-events: none;
-  text-shadow: 2px 0 var(--night), -2px 0 var(--night), 0 2px var(--night), 0 -2px var(--night), 4px 4px var(--night);
 }
 .snake-message[hidden] { display: none; }
-.snake-message strong { font-size: clamp(18px, 2.6vw, 32px); font-weight: 400; line-height: 1.3; color: var(--gold); }
-.snake-message span { font-size: 14px; }
-.snake-message[data-over] { background: #0b0d12e0; }
-.snake-message ol { list-style: none; margin-top: 10px; display: grid; gap: 8px; width: min(380px, 84vw); text-shadow: none; }
+.snake-message strong { font-size: clamp(28px, 4.4vw, 52px); font-weight: 700; line-height: 1.05; letter-spacing: -.015em; }
+.snake-message span { font-size: 18px; }
+.snake-message ol { list-style: none; margin-top: 14px; display: grid; gap: 10px; width: min(340px, 78vw); }
 
-.snake-board { list-style: none; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
+.snake-board { list-style: none; overflow: hidden; display: flex; flex-direction: column; gap: 2px; align-self: start; max-height: 100%; padding: 8px !important; border: var(--edge); border-radius: 20px; background: var(--glass); box-shadow: var(--lift); }
 .snake-row {
   display: grid;
-  grid-template-columns: 24px 12px minmax(0, 1fr) auto;
+  grid-template-columns: 22px 14px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  padding: 5px 8px;
-  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
 }
-.snake-row > :first-child { color: var(--soft); text-align: right; }
-.snake-row .snake-name { overflow: hidden; white-space: nowrap; text-align: left; }
-.snake-row[data-me] { background: var(--ink); color: var(--night); }
+.snake-row > :first-child { color: #c5cacb; text-align: right; }
+.snake-row > :last-child { font-weight: 700; }
+.snake-row .snake-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
+.snake-row[data-me] { background: var(--orange); color: #151a1e; font-weight: 700; box-shadow: 0 0 20px #f1824380; }
 .snake-row[data-me] > :first-child { color: inherit; }
 .snake-row[data-away] { opacity: .5; }
-.snake-skin { width: 12px; height: 12px; outline: 2px solid var(--night); }
+.snake-skin { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset -2px -3px 3px #00000059, inset 2px 2px 2px #ffffff8c; }
 
 @media (max-width: 760px) {
-  .snake { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); gap: 10px; padding: 10px; }
+  .snake { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); gap: 10px; padding: 10px 12px 14px; }
   .snake-hud { gap: 16px; }
-  .snake-clock { font-size: 18px; }
-  .snake-mine { font-size: 12px; }
-  .snake-place { font-size: 10px; }
-  .snake-board { grid-row: 2; flex-direction: row; gap: 6px; }
-  .snake-row { flex: 1 1 0; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 6px; padding: 5px 6px; font-size: 10px; background: #1b2030; }
-  .snake-row > :first-child { display: none; }
-  .snake-row:nth-child(n + 4) { display: none; }
-  .snake-message ol .snake-row { font-size: 11px; }
+  .snake-clock { font-size: 30px; }
+  .snake-mine { font-size: 18px; }
+  .snake-place { font-size: 16px; }
+  .snake-board { grid-row: 2; align-self: auto; flex-direction: row; padding: 4px !important; border-radius: 14px; }
+  .snake-row { flex: 1 1 0; }
+  .snake-board .snake-row { grid-template-columns: 14px minmax(0, 1fr) auto; padding: 4px 8px; font-size: 14px; }
+  .snake-board .snake-row > :first-child { display: none; }
+  .snake-board .snake-row:nth-child(n + 4) { display: none; }
 }
 `;
