@@ -1,7 +1,8 @@
+import { colorOf } from '../../palette.js';
 import { Controls } from './controls.js';
 import { Model } from './model.js';
 import { TICK_RATE } from './physics.js';
-import { MINE, PICKUPS, Renderer, colorFor } from './render.js';
+import { PICKUPS, Renderer } from './render.js';
 import { Sound } from './sound.js';
 import { styles } from './styles.js';
 
@@ -28,7 +29,7 @@ export const view = {
     learn(room);
     const person = (id) => {
       const p = people.get(id);
-      return { name: id === me ? 'You' : p?.name ?? 'Player', color: id === me ? MINE : colorFor(p?.color ?? id) };
+      return { name: id === me ? 'You' : p?.name ?? 'Player', color: colorOf(p?.color ?? 0) };
     };
 
     const style = el('style');
@@ -47,13 +48,15 @@ export const view = {
     const labelMute = () => { mute.textContent = sound.muted ? 'Sound off' : 'Sound on'; };
     labelMute();
     const box = el('div', 'rr', style, field, rank, top, feed, note, map, stick, fire, mute);
-    if (matchMedia('(pointer: coarse)').matches) box.classList.add('touch');
+    const watching = me === null;
+    if (watching) box.classList.add('watching');
+    else if (matchMedia('(pointer: coarse)').matches) box.classList.add('touch');
     root.append(box);
 
     mute.addEventListener('click', () => { sound.wake(); sound.toggle(); labelMute(); mute.blur(); });
     const renderer = new Renderer(field, map, model, person, calm);
-    const controls = new Controls({ area: field, stick, knob, fire, onFirst: () => sound.wake() });
-    const touched = (e) => { if (e.pointerType === 'touch') box.classList.add('touch'); };
+    const controls = watching ? null : new Controls({ area: field, stick, knob, fire, onFirst: () => sound.wake() });
+    const touched = (e) => { if (!watching && e.pointerType === 'touch') box.classList.add('touch'); };
     box.addEventListener('pointerdown', touched);
     const resizer = new ResizeObserver(() => renderer.resize());
     resizer.observe(box);
@@ -109,7 +112,7 @@ export const view = {
       const mine = model.ships.get(me);
       if (model.phase === 'ready') {
         top.textContent = '';
-        say(String(Math.max(1, Math.ceil(left))), controlsHint());
+        say(String(Math.max(1, Math.ceil(left))), watching ? 'Get ready' : controlsHint());
       } else if (model.phase === 'play') {
         const s = Math.ceil(left);
         top.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -151,7 +154,7 @@ export const view = {
       const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
       last = now;
       if (!model.ready) return;
-      model.advance(dt, controls.read(model.ships.get(me)?.a ?? 0));
+      model.advance(dt, controls?.read(model.ships.get(me)?.a ?? 0));
       renderer.draw(dt, now);
       if (now - hudAt > 100) { hudAt = now; drawHud(); }
     };
@@ -168,7 +171,7 @@ export const view = {
       destroy() {
         cancelAnimationFrame(frame);
         resizer.disconnect();
-        controls.destroy();
+        controls?.destroy();
         sound.close();
         box.remove();
       },

@@ -1,9 +1,8 @@
 import { ROCK_RADIUS, SHIP_RADIUS, PICKUP_RADIUS, PICKUP_TICKS, TICK_RATE, delta, mod } from './physics.js';
 import { GEM, ROCKS, SHIP, drawMesh, ramp, rotation } from './meshes.js';
 
-export const MINE = '#f18243';
-// Orange is reserved for yourself, on every screen.
-const OTHERS = ['#5abee1', '#ff7f9f', '#b6e36a', '#c7a6ff', '#ffe066', '#4fd8b4', '#ff9de2', '#8ea2ff', '#e8f1f4', '#d3b48c', '#7fe0ff', '#ff6a6a'];
+const MINE = '#f18243'; // the light under your own ship
+const FRIENDLY = '#5abee1'; // your own shots
 export const PICKUPS = [
   { name: 'Shield', color: '#8fdcf5' },
   { name: 'Triple shot', color: '#f8d2b0' },
@@ -13,8 +12,6 @@ const HOSTILE = '#ff6a4d';
 const FLOOR = 0.78; // how much slower the floor moves: it lies deeper
 const GRID = 150;
 const TAU = Math.PI * 2;
-
-export const colorFor = (index) => OTHERS[index % OTHERS.length];
 
 const shipRamps = new Map();
 function shipRamp(color) {
@@ -64,7 +61,16 @@ export class Renderer {
     this.radar.height = this.radar.clientHeight * 2;
     // Everybody sees about the same area, whatever the screen.
     const scale = Math.max(Math.sqrt((w * h) / (1450 * 820)), w / 1850, h / 1100, 0.66);
-    Object.assign(this, { w, h, dpr, scale });
+    Object.assign(this, { w, h, dpr, scale, shipScale: scale });
+    if (this.model.me === null) this.#fitWorld();
+  }
+
+  // The big screen shows the whole arena at once, with larger ships.
+  #fitWorld() {
+    const { w, h } = this.model.world;
+    this.scale = Math.min(this.w / w, this.h / h);
+    this.shipScale = this.scale * 1.5;
+    Object.assign(this.camera, { x: w / 2, y: h / 2 });
   }
 
   place(p) {
@@ -114,12 +120,13 @@ export class Renderer {
     ctx.globalCompositeOperation = 'source-over';
     for (const s of model.ships.values()) if (s.alive) this.#drawShip(ctx, s, now);
     this.#drawEffects(ctx, dt);
-    this.#drawRadar();
+    if (model.me !== null) this.#drawRadar();
   }
 
   #moveCamera(dt) {
     const { model, camera } = this;
-    const me = model.ships.get(model.me) ?? model.ranking()[0];
+    if (model.me === null) return this.#fitWorld();
+    const me = model.ships.get(model.me);
     if (!me || (!me.alive && this.following === me.id)) return;
     const at = model.shipAt(me);
     const dx = delta(at.x, camera.x, model.world.w);
@@ -179,13 +186,13 @@ export class Renderer {
   }
 
   #drawShot(ctx, s, x, y) {
-    const color = s.owner === this.model.me ? MINE : HOSTILE;
+    const color = s.owner === this.model.me ? FRIENDLY : HOSTILE;
     const speed = Math.hypot(s.vx, s.vy) || 1;
     const tail = 24 * this.scale;
     const [tx, ty] = [x - (s.vx / speed) * tail, y - (s.vy / speed) * tail];
     glow(ctx, color, x, y, 17 * this.scale, 0.8);
     ctx.lineCap = 'round';
-    for (const [width, style] of [[6, `${color}66`], [2.6, s.owner === this.model.me ? '#fff1e2' : '#ffd5cb']]) {
+    for (const [width, style] of [[6, `${color}66`], [2.6, s.owner === this.model.me ? '#e2f8ff' : '#ffc9bd']]) {
       ctx.strokeStyle = style;
       ctx.lineWidth = width * this.scale;
       ctx.beginPath();
@@ -216,14 +223,14 @@ export class Renderer {
   }
 
   #drawShip(ctx, s, now) {
-    const { model, scale } = this;
+    const { model, shipScale: scale } = this;
     const at = model.shipAt(s);
     const [x, y] = this.place(at);
     const size = SHIP_RADIUS * scale;
     if (!this.visible(x, y, size * 4)) return;
     const mine = s.id === model.me;
     const { name, color } = this.person(s.id);
-    this.#drawBeam(ctx, x, y, size * 1.5, color, mine ? 0.85 : 0.55);
+    this.#drawBeam(ctx, x, y, size * (mine ? 1.9 : 1.5), mine ? MINE : color, mine ? 0.9 : 0.55);
     const [cos, sin] = [Math.cos(at.a), Math.sin(at.a)];
 
     if (model.thrusting(s)) {
@@ -239,7 +246,7 @@ export class Renderer {
       ctx.globalCompositeOperation = 'source-over';
     }
     if (s.safe) ctx.globalAlpha = this.calm ? 0.55 : 0.45 + 0.35 * Math.sin(now / 90);
-    drawMesh(ctx, SHIP, x, y, size * 1.12, rotation(s.bank * 0.75, 0, at.a), shipRamp(color), mine ? '#fff1e2' : '#ffffff70');
+    drawMesh(ctx, SHIP, x, y, size * 1.35, rotation(s.bank * 0.75, 0, at.a), shipRamp(color), mine ? '#fff1e2' : '#ffffff70');
     ctx.globalAlpha = 1;
     if (s.shield || s.safe) {
       ctx.strokeStyle = s.shield ? '#8fdcf5' : '#ffffff55';

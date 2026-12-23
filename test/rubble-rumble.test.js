@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { botInput } from '../src/games/rubble-rumble/bots.js';
 import { Arena } from '../src/games/rubble-rumble/arena.js';
 import { RubbleRumble } from '../src/games/rubble-rumble/game.js';
-import { TICK_RATE, positionAt } from '../public/games/rubble-rumble/physics.js';
+import { Model } from '../public/games/rubble-rumble/model.js';
+import { STEP, TICK_RATE, delta, positionAt } from '../public/games/rubble-rumble/physics.js';
 
 function seeded(seed) {
   return () => {
@@ -164,9 +165,9 @@ test('20 bots: updates rebuild the same state as a snapshot, small and fast', (t
   }
   const perSecond = bytes / (ticks / TICK_RATE);
   t.diagnostic(`${(perSecond / 1024).toFixed(1)} KB/s per player, slowest tick ${slowest.toFixed(1)} ms, `
-    + `${game.results().reduce((n, r) => n + r.kills, 0)} kills`);
+    + `${[...game.players.values()].reduce((n, r) => n + r.kills, 0)} kills`);
   assert.ok(perSecond < 20 * 1024);
-  assert.ok(game.results()[0].kills > 0);
+  assert.ok(game.results()[0].score > 100);
 });
 
 test('a match follows who is in the room and ends with a ranking', () => {
@@ -188,7 +189,38 @@ test('a match follows who is in the room and ends with a ranking', () => {
   run({ tick: () => game.step() }, 60);
   assert.equal(sent.at(-1).ships.length, 2);
   for (let i = 0; i < 5000 && !standings; i++) game.step();
-  assert.deepEqual(standings.map((s) => s.id).sort(), [2, 3]);
+  assert.deepEqual(standings.map((s) => s.id).sort(), [1, 2, 3]); // 1 is only disconnected
+  game.onScreenConnected('screen-1');
+  assert.deepEqual([sent.at(-1).to, sent.at(-1).k], ['screen-1', 'full']);
+});
+
+test('the browser stays in step with the server despite a slow line', () => {
+  const DELAY = 3; // ticks each way, together 200 ms
+  const arena = new Arena({ random: seeded(5) });
+  for (const id of [1, 2, 3]) arena.addPlayer(id);
+  const up = [];
+  const down = [{ at: DELAY, m: JSON.stringify(arena.update()) }];
+  const model = new Model(1, (input) => up.push({ at: now + DELAY, input }));
+  const truth = [];
+  let worst = 0;
+  let now = 0;
+  for (; now < 900; now++) {
+    while (up[0]?.at <= now) arena.input(1, up.shift().input);
+    for (const id of [2, 3]) arena.input(id, { ...botInput(arena, id, 0.8), fire: false });
+    arena.players.get(1).safeUntil = Infinity;
+    arena.tick();
+    const { x, y } = arena.players.get(1);
+    truth[now] = { x, y };
+    if (now % 2) down.push({ at: now + DELAY, m: JSON.stringify(arena.update()) });
+    while (down[0]?.at <= now) model.receive(JSON.parse(down.shift().m));
+    model.advance(STEP, { turn: [0, 1, 0, -1][Math.floor(now / 25) % 4], thrust: now % 70 < 40, fire: false });
+    // What the player saw a moment ago is what the server works out now.
+    const seen = model.ships.get(1);
+    if (seen) truth[now].seen = { x: seen.x, y: seen.y };
+    const past = truth[now - DELAY]?.seen;
+    if (now > 200 && past) worst = Math.max(worst, Math.hypot(delta(past.x, x, arena.world.w), delta(past.y, y, arena.world.h)));
+  }
+  assert.ok(worst < 16, `off by ${worst.toFixed(1)}`);
 });
 
 test('options are checked', () => {

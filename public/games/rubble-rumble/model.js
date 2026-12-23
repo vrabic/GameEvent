@@ -12,6 +12,7 @@ const RESEND_TICKS = 8;
 const IDLE = { turn: 0, thrust: false, fire: false };
 
 export class Model {
+  /** me: the own player id, or null on a big screen that only watches. */
   constructor(me, send) {
     this.me = me;
     this.send = send;
@@ -94,7 +95,7 @@ export class Model {
   }
 
   /** Moves everything on by dt seconds, with the keys held right now. */
-  advance(dt, input) {
+  advance(dt, input = IDLE) {
     if (!this.ready) return;
     this.clock += dt / STEP;
     this.rest += dt;
@@ -115,7 +116,7 @@ export class Model {
   #tick(input) {
     const { turn, thrust, fire } = this.input;
     const changed = input.turn !== turn || input.thrust !== thrust || input.fire !== fire;
-    if (changed || this.ticks % RESEND_TICKS === 0) {
+    if (this.me !== null && (changed || this.ticks % RESEND_TICKS === 0)) {
       this.input = { ...input };
       this.sentAt.set(++this.seq, this.ticks);
       this.send({ seq: this.seq, ...this.input });

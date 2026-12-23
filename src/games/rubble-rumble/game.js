@@ -38,7 +38,7 @@ export class RubbleRumble {
     const { arena } = this;
     if (arena.finished && --this.finalTicks <= 0) {
       this.#seatPlayers();
-      this.finish(arena.results().map(({ id, score }) => ({ id, score })));
+      this.finish(arena.results());
       return;
     }
     if (arena.tickNo % TICK_RATE === 0) this.#seatPlayers();
@@ -67,6 +67,11 @@ export class RubbleRumble {
   onPlayerConnected(playerId) {
     this.arena.addPlayer(playerId);
     this.sendTo(playerId, this.arena.snapshot());
+  }
+
+  /** A projector or other big screen joined: it shows the whole arena. */
+  onScreenConnected(screenId) {
+    this.sendTo(screenId, this.arena.snapshot());
   }
 
   onPlayerRemoved(playerId) {

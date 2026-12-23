@@ -4,7 +4,7 @@ export const styles = `
   -webkit-touch-callout: none; }
 .rr canvas { display: block; }
 .rr .field { position: absolute; inset: 0; width: 100%; height: 100%; }
-.rr .glass { background: linear-gradient(135deg, rgba(56,65,74,.78), rgba(29,37,44,.62)); border: 1px solid rgba(255,255,255,.22);
+.rr .glass { background: linear-gradient(135deg, rgba(75,84,93,.72), rgba(29,37,44,.6)); border: 1px solid rgba(255,255,255,.22);
   border-radius: 16px; box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 5px 0 -1px rgba(10,60,80,.9), 0 16px 28px rgba(0,0,0,.4); }
 .rr .rank, .rr .top, .rr .map, .rr .feed { position: absolute; pointer-events: none; }
 .rr .rank { left: 16px; top: 16px; width: 216px; padding: 8px; margin: 0; list-style: none; display: grid; gap: 2px;
@@ -40,6 +40,8 @@ export const styles = `
 .rr.touch .keys { display: none; } .rr.touch .thumbs { display: inline; }
 .rr.touch .map { bottom: auto; top: 64px; right: 12px; width: 112px; height: 70px; border-radius: 10px; }
 .rr.touch .feed { display: none; }
+.rr.watching .map, .rr.watching .mute { display: none; }
+.rr.watching .feed { top: 16px; font-size: 20px; }
 @media (max-width: 700px), (max-height: 480px) {
   .rr .rank { width: 158px; left: 10px; top: 10px; padding: 5px; }
   .rr .rank li { font-size: 13px; padding: 2px 7px; gap: 6px; }

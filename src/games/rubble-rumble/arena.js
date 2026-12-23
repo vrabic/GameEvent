@@ -143,10 +143,10 @@ export class Arena {
     return message;
   }
 
-  /** Final or current ranking, best first. */
+  /** The ranking, best first, with those who are disconnected right now. */
   results() {
-    return [...this.players.values()]
-      .map(({ id, score, kills, deaths }) => ({ id, score, kills, deaths }))
+    return [...this.players.values(), ...[...this.left].map(([id, stats]) => ({ id, ...stats }))]
+      .map(({ id, score }) => ({ id, score }))
       .sort((a, b) => b.score - a.score);
   }
 
@@ -245,7 +245,7 @@ export class Arena {
 
   /** Keeps the amount of rock per area steady; a big one splits into 4 small. */
   #fillRocks(armAt) {
-    const wanted = Math.round((this.world.w * this.world.h) / 420_000);
+    const wanted = Math.round((this.world.w * this.world.h) / 320_000);
     let mass = 0;
     for (const r of this.rocks.values()) mass += 2 ** (r.size - 3);
     for (; mass + 1 <= wanted; mass++) {
