@@ -72,12 +72,77 @@ am Anfang steht ein Link mit `/questions.html#` und einem Schlüssel. Wer ihn ha
 Fragen eintragen. Schick ihn also nur an die Leute, die mitspielen.
 
 Steht im Protokoll `Open Trivia Database cannot be reached`, kommt die Synology
-nicht zu opentdb.com. Das Quiz nimmt dann eigene und eingebaute Fragen.
+nicht zu opentdb.com. Das Quiz nimmt dann eigene und eingebaute Fragen, und von den
+eingebauten gibt es nur 36. Was dann hilft, steht unter
+[Das Quiz lädt keine neuen Fragen](#das-quiz-lädt-keine-neuen-fragen).
 
-## Aktualisieren
+## Automatisch aktualisieren
 
-Jede Änderung auf `main` ergibt ein neues Image. Nicht während eines Spiels
-aktualisieren: Ein Neustart beendet alle Räume und löscht ihre Ranglisten.
+Jede Änderung auf `main` ergibt ein neues Image. Eine Aufgabe in DSM holt es jede
+Nacht ab. Sie startet den Container nur neu, wenn es wirklich eine neue Version gibt.
+Ein Neustart beendet alle Räume und löscht ihre Ranglisten, darum läuft sie um 4 Uhr nachts.
+In Klammern stehen die Namen bei einem englischen DSM.
+
+1. Öffne **Systemsteuerung > Aufgabenplaner** (Control Panel > Task Scheduler). Lass vorhandene Aufgaben, wie sie sind.
+2. Wähle **Erstellen > Geplante Aufgabe > Benutzerdefiniertes Skript**
+   (Create > Scheduled Task > User-defined script).
+3. **Allgemein** (General): Name `gameevent-update`, Benutzer `root`. Docker braucht
+   diese Rechte.
+4. **Zeitplan** (Schedule): täglich, 04:00 Uhr, keine Wiederholung am selben Tag.
+5. **Aufgabeneinstellungen** (Task Settings): Füge dieses Skript ein. Liegt der Ordner nicht auf
+   `volume1`, passe die Zeile mit `cd` an. Den genauen Pfad zeigt die File Station
+   in den Eigenschaften des Ordners `gameevent`.
+
+   ```sh
+   set -e
+   export PATH="$PATH:/usr/local/bin"
+   cd /volume1/docker/gameevent
+   docker compose pull --quiet
+   docker compose up -d
+   docker image prune -f --filter "label=org.opencontainers.image.source=https://github.com/vrabic/gameevent"
+   ```
+
+   Die letzte Zeile räumt nur alte Images dieses Portals weg, keine anderen.
+6. Speichere die Aufgabe, markiere sie und wähle einmal **Ausführen** (Run). Unter
+   **Aktion > Ergebnis anzeigen** (Action > View Result) muss der Status normal (0)
+   sein. Danach öffnet sich
+   das Portal wie vorher.
+
+**Sofort aktualisieren:** Markiere die Aufgabe und wähle **Ausführen**. Tu das nicht,
+während gespielt wird.
+
+**Pause vor einem Spieleabend:** Nimm den Haken bei der Aufgabe weg, wenn bis dahin
+nichts Neues mehr dazukommen soll.
+
+### Wenn der Testlauf einen Fehler zeigt
+
+`docker compose ls` zeigt als `root` für jedes laufende Projekt den Namen und unter
+`CONFIG FILES` den Pfad. Damit lassen sich die ersten beiden Fälle klären.
+
+| Meldung im Ergebnis | Lösung |
+| --- | --- |
+| `No such file or directory` oder `no configuration file provided` | Der Pfad stimmt nicht. Den Ordner aus `CONFIG FILES` in die Zeile mit `cd` eintragen. |
+| `port is already allocated` | Das Projekt heißt anders als sein Ordner, und es ist ein zweites entstanden. Das laufende Portal ist davon nicht betroffen. Im Skript in beiden Zeilen den echten Namen ergänzen: `docker compose -p <projektname> ...`. Danach nur den neuen, nicht gestarteten Container löschen (Status `Created` in `docker ps -a`). |
+| `docker: command not found` | Den Pfad mit `which docker` suchen und in der Zeile `export PATH` ergänzen. |
+| `'compose' is not a docker command` | In beiden Zeilen `docker-compose` statt `docker compose` schreiben. |
+| `permission denied` beim Docker-Socket | Die Aufgabe läuft nicht als `root`. |
+
+Kommt kein Fehler, aber auch keine neue Version, prüfe in der Compose-Datei die Zeile
+`image:`. Dort muss `ghcr.io/vrabic/gameevent:latest` stehen.
+
+### Watchtower
+
+Watchtower ist hier nicht nötig. Das ursprüngliche Projekt wird seit Dezember 2025
+nicht mehr gepflegt. Läuft es bei dir schon für alle Container, aktualisiert es auch
+dieses Portal, möglicherweise mitten im Spiel. Ergänze dann in der Compose-Datei unter
+`gameevent`:
+
+```yaml
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+```
+
+### Von Hand
 
 1. **Container Manager > Projekt > gameevent > Aktion > Stoppen**
 2. **Aktion > Erstellen**: Die Synology lädt das neue Image und startet es.
@@ -102,6 +167,30 @@ brauchst: Ob es Volumes mitlöscht, ist nicht geprüft.
 | Im Heimnetz geht die Adresse nicht, am Handy ohne WLAN schon | Der Router leitet Anfragen von innen nicht zurück |
 | `502` oder die Synology-Seite „nicht gefunden“ | Der Container läuft nicht, oder der Zielport stimmt nicht |
 
+## Das Quiz lädt keine neuen Fragen
+
+Beim Start holt der Server Fragen von opentdb.com, je Schwierigkeit höchstens 50.
+So findest du heraus, warum das nicht klappt:
+
+1. Suche im Protokoll des Projekts nach `Open Trivia Database cannot be reached`. In
+   der Klammer dahinter steht der Grund. Kopiere nur diese Zeile, denn weiter oben
+   steht der geheime Link für die Quizfragen.
+2. Teste als `root` im Projektordner die Verbindung aus dem Container:
+
+   ```sh
+   docker compose exec -T gameevent node -e "fetch('https://opentdb.com/api.php?amount=1&type=multiple').then(async (r) => console.log(r.status, await r.text()), (e) => console.log(e.cause ?? e))"
+   ```
+
+| Ergebnis | Bedeutung |
+| --- | --- |
+| `200` und `"response_code":0` | Die Verbindung geht. Starte den Container neu, wenn niemand spielt, und schau eine Minute später wieder ins Protokoll. |
+| `429` oder `"response_code":5` | Zu viele Anfragen. Der Dienst erlaubt eine alle fünf Sekunden. Warte kurz und teste erneut. |
+| `ENOTFOUND` oder `EAI_AGAIN` | Der Container kann keine Namen auflösen. Prüfe den DNS-Server der Synology unter **Systemsteuerung > Netzwerk** (Control Panel > Network). |
+| `ETIMEDOUT`, `ECONNREFUSED` oder `UND_ERR_CONNECT_TIMEOUT` | Etwas blockiert die Verbindung nach außen, etwa die Firewall der Synology, der Router oder ein Werbeblocker im Netz. |
+| Ein Zertifikatsfehler | Die Uhrzeit der Synology stimmt nicht, oder etwas im Netz öffnet die HTTPS-Verbindung. |
+
+Steht `TRIVIA: off` in der Compose-Datei, ist das Laden absichtlich abgeschaltet.
+
 ## Hinweise für Claude
 
 Du hilfst jemandem, dieses Portal auf einer Synology in Betrieb zu nehmen.
@@ -116,10 +205,32 @@ Du hilfst jemandem, dieses Portal auf einer Synology in Betrieb zu nehmen.
 - Frag nie nach Passwörtern. Die Person klickt in DSM selbst, außer sie bittet dich
   ausdrücklich, es zu übernehmen, und du hast Zugriff darauf.
 - Ändere nichts an bestehenden Reverse-Proxy-Regeln, Zertifikaten oder Containern.
+- Ändere oder lösche keine vorhandenen Aufgaben im Aufgabenplaner. Prüfe aber, ob eine
+  davon schon alle Container aktualisiert.
 - Das Repository muss nicht geändert werden, das Image ist fertig gebaut.
 - Die Namen der Schaltflächen können je nach DSM-Version leicht abweichen.
 
-Prüfen kannst du mit:
+### Das Portal läuft schon: automatische Updates einrichten
+
+1. Lass dir Name und Ordner des Projekts zeigen. Frag, ob der Ordner im Skript stimmt,
+   bevor die Aufgabe angelegt wird.
+2. Führe durch [Automatisch aktualisieren](#automatisch-aktualisieren): eine neue,
+   zusätzliche Aufgabe, `root`, täglich 04:00 Uhr. Frag nach der Sprache von DSM und
+   nenne die Menüs in dieser Sprache.
+3. Frag vor dem ersten **Run**, ob gerade jemand spielt. Ein Neustart beendet alle Räume.
+4. Lass dir danach das Ergebnis der Aufgabe zeigen. Bei einem Fehler hilft
+   [Wenn der Testlauf einen Fehler zeigt](#wenn-der-testlauf-einen-fehler-zeigt).
+5. Fertig ist es, wenn der Status normal (0) ist, das Projekt im Container Manager läuft
+   und sich im Browser ein Raum öffnen lässt.
+6. Kläre zum Schluss, ob das Quiz seine Fragen von außen lädt:
+   [Das Quiz lädt keine neuen Fragen](#das-quiz-lädt-keine-neuen-fragen).
+
+Lösche nie das Volume `data`. Schalte keine Firewall ganz aus, sondern erlaube nur, was
+fehlt, und erst nach einem Ja der Person.
+
+### Prüfen
+
+Das geht mit:
 
 ```sh
 curl https://games.example.com/healthz                       # antwortet mit ok

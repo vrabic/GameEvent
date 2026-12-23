@@ -1,6 +1,6 @@
 // Builds dist/preview: the whole portal as static files, with the rooms running
 // inside the page and bots as opponents. For showing the games without a server.
-//   npm run preview                  the portal
+//   npm run preview                  the portal: start page, lobby and all games
 //   npm run preview -- comet-run     one game only, with its picture on the start page
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, posix, relative } from 'node:path';
@@ -53,6 +53,9 @@ export const games = new Map([[${game.name}.id, ${game.name}]]);
     .replace(/<title>.*<\/title>/, `<title>${game.title} preview</title>
 <link rel="artifact-thumbnail" href="./public/games/${id}/cover.jpg">
 <meta name="claude:search" content="Playable preview of the party game ${game.title}, against bots, on a laptop or a phone.">`);
+} else {
+  html = html.replace('<title>Game night</title>', `<title>Game night preview</title>
+<meta name="claude:search" content="Playable preview of the whole party game portal: start page, lobby and all games, against bots, on a laptop or a phone.">`);
 }
 await writeFile(new URL('index.html', out), html);
 await rm(new URL('public/index.html', out));
