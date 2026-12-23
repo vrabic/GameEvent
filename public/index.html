@@ -13,7 +13,7 @@
 
 <main id="home" hidden>
   <form id="enter">
-    <h1>Game night</h1>
+    <h1 id="title">Game night</h1>
     <p id="intro">Play together from anywhere. Everyone needs the same room code.</p>
     <label for="nickname">Nickname</label>
     <input id="nickname" maxlength="16" autocomplete="nickname" spellcheck="false" required>
@@ -26,6 +26,7 @@
     <p id="enter-error" class="error" role="alert"></p>
   </form>
   <div class="picture" aria-hidden="true">
+    <img id="shot" alt="" hidden>
     <div id="board" class="board">
       <svg viewBox="0 0 400 400">
         <path stroke="#f18243" d="M40 400V320H200V200H120V80H240"/>
@@ -45,8 +46,12 @@
       <a id="big-screen" target="_blank" rel="noopener">Open the big screen</a>
     </div>
     <div>
-      <label for="game">Game</label>
-      <select id="game"></select>
+      <h2>Game</h2>
+      <div class="cover">
+        <img id="game-cover" alt="">
+        <strong id="game-title"></strong>
+        <button id="change-game" type="button">Change game</button>
+      </div>
       <p id="about"></p>
     </div>
     <div id="options"></div>
@@ -79,6 +84,14 @@
     <button id="leave-lobby" class="quiet" type="button">Leave the room</button>
   </section>
 </main>
+
+<dialog id="games" aria-labelledby="games-title">
+  <header>
+    <h2 id="games-title">Choose a game</h2>
+    <button id="close-games" type="button">Close</button>
+  </header>
+  <div id="game-list"></div>
+</dialog>
 
 <main id="match" hidden>
   <header>

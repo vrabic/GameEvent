@@ -10,6 +10,7 @@ A game with the id `my-game` consists of
 | --- | --- |
 | `src/games/my-game/game.js` | the server half, a class |
 | `public/games/my-game/view.js` | the browser half, exports `view` |
+| `public/games/my-game/cover.jpg` | a picture from the game, 960 × 600, under 100 KB, for the host's choice and the preview |
 | one import and one line in `src/games/index.js` | registers it |
 
 Everything else can live in those two folders. Browser code cannot import from
