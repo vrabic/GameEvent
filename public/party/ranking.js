@@ -66,7 +66,7 @@ export function podium(entries, { colorOf }) {
 }
 
 /** The winner of the evening, on every phone and on the big screen. */
-export function finaleView(ranking, { colorOf, me = null }) {
+export function finaleView(ranking, { colorOf, me = null, contests = [] }) {
   const root = el('section', 'pt-finale');
   const winners = ranking.filter((p) => p.place === 1);
   const text = winners.length > 1 ? `${listNames(winners.map((p) => p.name))} share the win`
@@ -80,6 +80,16 @@ export function finaleView(ranking, { colorOf, me = null }) {
     confetti.append(bit);
   }
   root.append(confetti, el('h2', '', text), podium(ranking.map((p) => ({ ...p, text: `${p.points} points` })), { colorOf }));
+  if (contests.length) {
+    const teams = el('div', 'pt-best-teams');
+    teams.append(...contests.map((c) => {
+      const best = c.standings.filter((t) => t.place === 1);
+      const line = el('p');
+      line.append(el('span', '', c.title), el('b', '', listNames(best.map((t) => t.name))), el('span', '', `${best[0].score} on average`));
+      return line;
+    }));
+    root.append(teams);
+  }
   // Only the totals count now, not what the last match changed.
   if (ranking.length > 3) root.append(rankingList(ranking.slice(3).map((p) => ({ ...p, gained: 0, was: null })), { colorOf, me }));
   return root;

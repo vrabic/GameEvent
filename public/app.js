@@ -26,7 +26,7 @@ let match = null; // { view, waiting: messages that came before the view was loa
 const loaded = new Map(); // game id => its view module
 let wantedBots = 0;
 
-const party = createParty({ colorOf, send: (message) => line.send(message), me: () => me, onSecondClick, avatar: { get: () => device.get('avatar'), set: (value) => device.set('avatar', value) } });
+const party = createParty({ colorOf, send: (message) => line.send(message), me: () => me, onSecondClick, device, avatar: { get: () => device.get('avatar'), set: (value) => device.set('avatar', value) } });
 
 const line = connect({
   onOpen() {
@@ -62,6 +62,7 @@ const handlers = {
     if (match.view) match.view.onMessage(message);
     else match.waiting.push(message);
   },
+  teams({ teams }) { party.setTeams(teams); },
   react({ from, reaction }) { party.showReaction(from, reaction); },
   error({ code, message }) {
     if (code === 'no-room' && tab.get('token')) message = 'That room is closed. Open a new one or enter another code.';

@@ -182,3 +182,65 @@ test('people who left are kept apart from people who play', () => {
   evening.move(99, 6);
   assert.deepEqual(evening.ranking().map((p) => p.id), [5, 2]);
 });
+
+const contest = (c, id) => c.last('room').contests.find((x) => x.id === id);
+
+test('locations are ranked by the average per person and match', (t) => {
+  const { clients: [ana, ben, cem, dan], play } = party(t, ['Ana', 'Ben', 'Cem', 'Dan']);
+  ben.say({ t: 'contest', contest: 'place', on: true, teams: ['North', 'South'] });
+  assert.equal(contest(ana, 'place').on, false, 'only the host sets it up');
+  ana.say({ t: 'contest', contest: 'place', on: true, teams: ['North', ' South ', 'south', 5, ''] });
+  assert.deepEqual(contest(ben, 'place').teams, ['North', 'South']);
+  for (const [c, team] of [[ana, 0], [ben, 1], [cem, 1], [dan, 1]]) c.say({ t: 'team', contest: 'place', team });
+  play([ben, 4], [ana, 3], [cem, 2], [dan, 1]); // 100, 70, 40, 10
+  assert.deepEqual(contest(ana, 'place').standings.map(({ name, score, people, place }) => [name, score, people, place]),
+    [['North', 70, 1, 1], ['South', 50, 3, 2]]);
+  play([ben, 2], [cem, 1]); // Ben 200 in 2, Cem 50 in 2, Dan 10 in 1
+  assert.deepEqual(contest(ana, 'place').standings.map((s) => s.score), [70, 52]);
+  assert.deepEqual(ana.last('room').players.map((p) => p.teams.place), [0, 1, 1, 1]);
+});
+
+test('who plays for men or women stays private', (t) => {
+  const { clients: [ana, ben, cem, dan], play } = party(t, ['Ana', 'Ben', 'Cem', 'Dan']);
+  ana.say({ t: 'contest', contest: 'gender', on: true });
+  for (const [c, team] of [[ana, 0], [ben, 1], [cem, 1], [dan, 0]]) c.say({ t: 'team', contest: 'gender', team });
+  assert.deepEqual(ben.last('teams').teams, { gender: 1 });
+  assert.deepEqual(ben.last('room').players.map((p) => p.teams), [{}, {}, {}, {}]);
+  play([ana, 4], [dan, 3], [ben, 2], [cem, 1]);
+  assert.deepEqual(contest(ben, 'gender').standings.map((s) => [s.name, s.score]), [['Women', 85], ['Men', 25]]);
+  ben.say({ t: 'team', contest: 'gender', team: null });
+  assert.deepEqual(contest(ben, 'gender').standings.map((s) => s.name), ['Women'], 'one person alone is not listed');
+  assert.equal(ben.last('room').evening.ranking.length, 4, 'the place in the overall ranking stays');
+});
+
+test('teams survive renaming, removing and nonsense', (t) => {
+  const { clients: [ana, ben] } = party(t, ['Ana', 'Ben']);
+  const setup = (...teams) => ana.say({ t: 'contest', contest: 'place', on: true, teams });
+  setup('A', 'B', 'C');
+  ben.say({ t: 'team', contest: 'place', team: 2 });
+  for (const team of [3, -1, 1.5, '0', undefined, {}]) ben.say({ t: 'team', contest: 'place', team });
+  ben.say({ t: 'team', contest: 'toString', team: 0 });
+  assert.equal(ben.last('teams').teams.place, 2);
+  setup('A', 'B', 'Z');
+  assert.equal(ben.last('teams').teams.place, 2);
+  setup('Z', 'B');
+  assert.equal(ben.last('teams').teams.place, 0);
+  setup('B', 'C', 'D');
+  assert.deepEqual(ben.last('teams').teams, {});
+  setup('B');
+  assert.equal(contest(ben, 'place').on, false, 'one team is no contest');
+});
+
+test('somebody who dropped out counts for their team and is back in it later', async (t) => {
+  const { registry, code, clients: [ana, ben], play } = party(t, ['Ana', 'Ben'], { removeAfterMs: 5 });
+  ana.say({ t: 'contest', contest: 'place', on: true, teams: ['A', 'B'] });
+  ben.say({ t: 'team', contest: 'place', team: 1 });
+  play([ben, 2], [ana, 1]);
+  const { token } = ben.last('joined');
+  ben.session.closed();
+  await new Promise((done) => setTimeout(done, 30));
+  assert.equal(contest(ana, 'place').standings[0].name, 'B');
+  const again = client(registry);
+  again.say({ t: 'join', code, name: 'Ben', token });
+  assert.deepEqual(again.last('teams').teams, { place: 1 });
+});

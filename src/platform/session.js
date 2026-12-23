@@ -47,6 +47,7 @@ export class Session {
     switch (message.t) {
       case 'input': return this.#room.game?.onInput(this.#player.id, message);
       case 'avatar': return this.#room.setAvatar(this.#player, message.avatar);
+      case 'team': return this.#room.setTeam(this.#player, message.contest, message.team);
       case 'react': return this.#room.react(this.#player, message.reaction);
       case 'leave': return this.#leave();
       case 'start': return isHost && this.#room.start();
@@ -54,6 +55,7 @@ export class Session {
       case 'pick': return isHost && this.#room.pickGame(message.game);
       case 'bots': return isHost && this.#room.setBots(message.count);
       case 'options': return isHost && this.#room.setOptions(message.options);
+      case 'contest': return isHost && this.#room.setContest(message.contest, { on: message.on, teams: message.teams });
       case 'finale': return isHost && this.#room.setFinale(message.on);
       case 'reset-ranking': return isHost && this.#room.resetRanking();
     }
