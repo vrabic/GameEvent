@@ -236,6 +236,7 @@ function createView({ root, me, room, send }) {
 
   const labelMute = () => { mute.textContent = isMuted() ? 'Turn sound on' : 'Turn sound off'; };
   labelMute();
+  mute.hidden = me === null;
 
   // ---- drawing
 
