@@ -1,4 +1,5 @@
 import { CometRun } from './comet-run/game.js';
+import { TeamQuiz } from './team-quiz/game.js';
 import { PetriParty } from './petri-party/game.js';
 import { ShortFuse } from './short-fuse/game.js';
 import { TankYard } from './tank-yard/game.js';
@@ -10,6 +11,7 @@ import { RubbleRumble } from './rubble-rumble/game.js';
 // What a game has to provide is described in docs/adding-a-game.md.
 export const games = new Map([
   CometRun,
+  TeamQuiz,
   PetriParty,
   ShortFuse,
   TankYard,

@@ -263,6 +263,7 @@ export class Room {
     this.finale = false;
     this.game = new Game({
       players: () => this.#present(),
+      isHost: (id) => id === this.hostId,
       options: this.options,
       broadcast: (message) => this.#broadcast({ t: 'game', ...message }),
       sendTo: (id, message) => (this.players.get(id) ?? this.screens.get(id))?.send?.({ t: 'game', ...message }),

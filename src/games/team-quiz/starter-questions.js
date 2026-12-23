@@ -1,0 +1,47 @@
+// Used when neither the team's own questions nor the Open Trivia Database can
+// fill a round, for example without an internet connection.
+// level: [category, question, right answer, three wrong answers]
+export const starterQuestions = {
+  easy: [
+    ['Space', 'Which planet is known as the Red Planet?', 'Mars', ['Venus', 'Jupiter', 'Mercury']],
+    ['Retro games', 'How many squares make up each falling piece in Tetris?', 'Four', ['Three', 'Five', 'Six']],
+    ['Geography', 'What is the capital of Austria?', 'Vienna', ['Graz', 'Salzburg', 'Linz']],
+    ['Nature', 'What do bees collect from flowers to make honey?', 'Nectar', ['Resin', 'Dew', 'Wax']],
+    ['Science', 'What is the chemical formula of water?', 'H2O', ['CO2', 'O2', 'NaCl']],
+    ['Music', 'How many strings does a standard violin have?', 'Four', ['Five', 'Six', 'Seven']],
+    ['Sport', 'How many players of one football team are on the pitch at kick-off?', 'Eleven', ['Nine', 'Ten', 'Twelve']],
+    ['Retro games', 'What colour is Pac-Man?', 'Yellow', ['Red', 'Blue', 'Green']],
+    ['Computers', 'How many bits are in one byte?', 'Eight', ['Four', 'Ten', 'Sixteen']],
+    ['Geography', 'Which is the largest ocean on Earth?', 'Pacific Ocean', ['Atlantic Ocean', 'Indian Ocean', 'Arctic Ocean']],
+    ['Food', 'What is the main ingredient of guacamole?', 'Avocado', ['Cucumber', 'Peas', 'Spinach']],
+    ['Nature', 'How many legs does a spider have?', 'Eight', ['Six', 'Ten', 'Twelve']],
+  ],
+  medium: [
+    ['Sport', 'Which city hosted the 1984 Winter Olympics?', 'Sarajevo', ['Innsbruck', 'Lake Placid', 'Calgary']],
+    ['History', 'In which year did the Berlin Wall fall?', '1989', ['1987', '1990', '1991']],
+    ['Science', 'Which gas makes up most of the air we breathe?', 'Nitrogen', ['Oxygen', 'Argon', 'Carbon dioxide']],
+    ['Geography', 'Which river flows through Vienna, Budapest and Belgrade?', 'Danube', ['Rhine', 'Elbe', 'Sava']],
+    ['Retro games', 'Which company released the first Game Boy?', 'Nintendo', ['Sega', 'Atari', 'Sony']],
+    ['Art', 'Who painted The Starry Night?', 'Vincent van Gogh', ['Claude Monet', 'Paul Cézanne', 'Edvard Munch']],
+    ['Computers', 'What does the HTTP status code 404 mean?', 'Not found', ['Forbidden', 'Server error', 'Moved permanently']],
+    ['Space', 'Who was the first human in space?', 'Yuri Gagarin', ['Neil Armstrong', 'Alan Shepard', 'John Glenn']],
+    ['Geography', 'What is the highest mountain in Austria?', 'Großglockner', ['Dachstein', 'Wildspitze', 'Zugspitze']],
+    ['Music', 'In which city was Wolfgang Amadeus Mozart born?', 'Salzburg', ['Vienna', 'Prague', 'Munich']],
+    ['Science', 'What is the hardest natural mineral?', 'Diamond', ['Quartz', 'Topaz', 'Corundum']],
+    ['Film', 'Who directed Jurassic Park (1993)?', 'Steven Spielberg', ['James Cameron', 'George Lucas', 'Ridley Scott']],
+  ],
+  hard: [
+    ['Science', 'Which element has the chemical symbol W?', 'Tungsten', ['Vanadium', 'Tin', 'Zirconium']],
+    ['Retro games', 'Which 1972 arcade game was Atari’s first commercial hit?', 'Pong', ['Asteroids', 'Breakout', 'Centipede']],
+    ['Computers', 'Who created the Linux kernel?', 'Linus Torvalds', ['Richard Stallman', 'Ken Thompson', 'Dennis Ritchie']],
+    ['Geography', 'What is the capital of Kazakhstan?', 'Astana', ['Almaty', 'Tashkent', 'Bishkek']],
+    ['Space', 'Which planet has the moons Titania and Oberon?', 'Uranus', ['Neptune', 'Saturn', 'Jupiter']],
+    ['History', 'In which year did the Congress of Vienna end?', '1815', ['1805', '1830', '1848']],
+    ['Computers', 'In which decade was the programming language COBOL designed?', '1950s', ['1930s', '1970s', '1980s']],
+    ['Literature', 'Who wrote The Bridge on the Drina?', 'Ivo Andrić', ['Meša Selimović', 'Danilo Kiš', 'Miroslav Krleža']],
+    ['Science', 'What does the Mohs scale measure?', 'Hardness of minerals', ['Strength of earthquakes', 'Acidity of liquids', 'Speed of wind']],
+    ['Music', 'How many symphonies did Ludwig van Beethoven complete?', 'Nine', ['Seven', 'Twelve', 'Forty-one']],
+    ['Nature', 'Which bird lays the largest eggs of all living birds?', 'Ostrich', ['Emu', 'Wandering albatross', 'Andean condor']],
+    ['Mathematics', 'What is the smallest prime number greater than 100?', '101', ['103', '107', '109']],
+  ],
+};
