@@ -110,8 +110,10 @@ class TankYardView {
     this.feed = element(aside, 'div', 'feed');
     const mute = element(aside, 'button', 'sound', 'Sound on');
     mute.type = 'button';
+    mute.hidden = this.watching; // without a click the browser keeps a big screen silent anyway
     mute.onclick = () => {
       this.sound.on = !this.sound.on;
+      this.sound.unlock();
       mute.textContent = this.sound.on ? 'Sound on' : 'Sound off';
       mute.blur(); // otherwise the space bar would press it again
     };
