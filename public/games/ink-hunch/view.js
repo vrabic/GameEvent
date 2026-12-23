@@ -36,13 +36,13 @@ function createView({ root, me, room: firstRoom, send }) {
   let tool = 1; // a pen, or FILL
 
   const game = el('div', 'ink-hunch');
-  const top = el('header', 'top');
+  const top = el('div', 'top');
   const status = el('p', 'status');
   const word = el('div', 'word');
   const round = el('p', 'round');
   top.append(status, word, round);
 
-  const people = el('ul', 'people');
+  const people = el('ul', 'roster');
   people.setAttribute('aria-label', 'Players');
   const crew = el('section', 'crew window');
   crew.append(el('h2', '', 'Players'), people);
@@ -321,7 +321,7 @@ function createView({ root, me, room: firstRoom, send }) {
       : drawing ? 'Which one will you draw?' : 'The sheet is still empty. Sharpen your eyes.');
     card.replaceChildren(text);
     if (!drawing || !state.choices) return;
-    const choices = el('div', 'choices');
+    const choices = el('div', 'picks');
     for (const choice of state.choices) {
       const button = el('button', '', choice);
       button.type = 'button';
