@@ -201,6 +201,9 @@
   .pt-screen { --u: 1.35vw; overflow: auto; }
   .pt-screen .pt-room { grid-template-columns: minmax(0, 1fr); height: auto; }
   .pt-screen .pt-card b, .pt-screen .pt-ranking li { font-size: 14px; }
+  .pt-screen .pt-ranking.two, .pt-screen .pt-finale .pt-ranking { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-flow: row; }
+  .pt-screen .pt-finale { height: auto; min-height: 100%; }
+  .pt-screen .pt-finale .pt-ranking li { min-height: 40px; font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .pt-holo-ring, .pt-card.new, .pt-screen .pt-ranking li { animation: none; }
