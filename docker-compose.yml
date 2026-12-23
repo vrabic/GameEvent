@@ -1,0 +1,17 @@
+services:
+  gameevent:
+    image: ghcr.io/vrabic/gameevent:latest
+    restart: unless-stopped
+    ports:
+      - "8480:3000"
+    environment:
+      # The address people open, only used for the link in the log.
+      PUBLIC_URL: https://games.example.com
+    volumes:
+      - data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  data:
