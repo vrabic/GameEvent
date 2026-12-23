@@ -54,7 +54,7 @@ const STYLE = `
 .tank-yard li span { flex: 1; }
 .tank-yard li b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .tank-yard .feed { flex: none; height: 104px; margin: 10px 8px; font-size: 14px; color: #c5cacb; }
-.tank-yard .sound { min-height: 36px; border: 1px solid rgba(255,255,255,.24); border-radius: 10px; font-weight: 600; font-size: 15px; }
+.tank-yard .sound { margin-right: 44px; /* the reaction button sits in the corner */ min-height: 36px; border: 1px solid rgba(255,255,255,.24); border-radius: 10px; font-weight: 600; font-size: 15px; }
 .tank-yard.watching { font-size: 20px; }
 .tank-yard.watching .stage { cursor: default; }
 .tank-yard.watching aside { width: 290px; }
