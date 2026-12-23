@@ -44,6 +44,10 @@ const CSS = `
   background: radial-gradient(circle at 35% 25%, #f8e4c9, #f18243 60%); box-shadow: 0 8px 0 #a9552a, 0 0 36px rgba(241,130,67,.55); }
 .petri .split:active { transform: translateY(6px); box-shadow: 0 2px 0 #a9552a, 0 0 36px rgba(241,130,67,.55); }
 .petri.touch .split { display: block; }
+.petri.watching .sound, .petri.watching .size, .petri.watching .split { display: none; }
+.petri.watching .board { width: 300px; font-size: 19px; }
+.petri.watching .time { left: 14px; transform: none; font-size: 48px; }
+.petri.watching .note { left: 14px; top: auto; bottom: 18px; transform: none; max-width: 30%; }
 @media (max-width: 640px) {
   .petri .board { width: 172px; font-size: 13px; padding: 5px; }
   .petri .board li { padding: 2px 7px; gap: 6px; }
@@ -71,7 +75,8 @@ function createView({ root, me, room, send }) {
   const style = document.createElement('style');
   style.textContent = CSS;
   const box = document.createElement('div');
-  box.className = 'petri';
+  const watching = me === null; // a big screen: the whole dish, no controls
+  box.className = watching ? 'petri watching' : 'petri';
   root.append(style, box);
   const canvas = element('canvas', '', box);
   canvas.setAttribute('aria-label', 'The dish');
@@ -109,6 +114,7 @@ function createView({ root, me, room, send }) {
   let camera = { x: 0, y: 0, view: 480 };
   let out = null; // { by, until } while waiting to come back
   let hintUntil = 0;
+  let news = null; // { text, until }, on big screens only
   let width = 0;
   let height = 0;
   let scale = 1;
@@ -160,6 +166,7 @@ function createView({ root, me, room, send }) {
       showBoard(m.board);
     },
     eaten(m) {
+      if (watching) news = { text: `${nameOf(m.by)} ate ${nameOf(m.id)}`, until: performance.now() + 3000 };
       if (m.id === me) out = { by: m.by, until: performance.now() + RESPAWN_S * 1000 };
       if (m.id === me) sound.eaten();
     },
@@ -213,7 +220,7 @@ function createView({ root, me, room, send }) {
   function showBoard(entries) {
     board = entries;
     const mine = board.findIndex(([id]) => id === me);
-    const shown = board.slice(0, 5).map((entry, i) => [i, entry]);
+    const shown = board.slice(0, watching ? 12 : 5).map((entry, i) => [i, entry]);
     if (mine >= 5) shown.push([mine, board[mine]]);
     boardEl.replaceChildren(...shown.map(([rank, [id, best]]) => {
       const li = document.createElement('li');
@@ -252,12 +259,13 @@ function createView({ root, me, room, send }) {
     if (phase === 'countdown' && left !== lastBeep && left > 0 && left <= 3) { lastBeep = left; sound.beep(false); }
     if (phase === 'playing' && lastBeep) { lastBeep = 0; sound.beep(true); }
 
-    const how = box.classList.contains('touch')
+    const how = watching ? '' : box.classList.contains('touch')
       ? 'Drag to steer. Split launches half of you forward.'
       : 'Steer with the mouse or WASD. Click or press space to split.';
     if (phase === 'countdown') showNote(String(Math.max(1, left)), how);
     else if (phase === 'over') showNote('Time is up', board.length ? `${nameOf(board[0][0])} grew the biggest: ${board[0][1]}` : '');
     else if (out && now < out.until) showNote(`${nameOf(out.by)} ate you`, `Back in ${Math.ceil((out.until - now) / 1000)}`);
+    else if (news && now < news.until) showNote('', news.text);
     else if (now < hintUntil) showNote('', how);
     else showNote('');
   }
@@ -282,6 +290,7 @@ function createView({ root, me, room, send }) {
   }
 
   function sendAim() {
+    if (watching) return;
     const aim = currentAim();
     const moved = Math.hypot(aim.x - lastSent.x, aim.y - lastSent.y);
     const stopped = !aim.x && !aim.y && moved > 0;
@@ -291,7 +300,7 @@ function createView({ root, me, room, send }) {
   }
 
   function split() {
-    if (phase !== 'playing') return;
+    if (watching || phase !== 'playing') return;
     sendAim(); // so the halves fly where the player points right now
     send({ split: true });
     if (mass >= MIN_SPLIT_MASS) sound.split();
@@ -459,7 +468,9 @@ function createView({ root, me, room, send }) {
 
     // The same area is visible on every screen shape, so nobody sees more.
     const aspect = Math.max(1 / 2.6, Math.min(2.6, width / height || 1));
-    scale = Math.max(width / Math.sqrt(aspect), height * Math.sqrt(aspect)) / (2 * camera.view);
+    scale = watching
+      ? Math.min(width, height) / (2 * (radius + 60))
+      : Math.max(width / Math.sqrt(aspect), height * Math.sqrt(aspect)) / (2 * camera.view);
     const density = canvas.width / (width || 1);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -474,7 +485,7 @@ function createView({ root, me, room, send }) {
     for (const cell of cells) if (cell.r >= HIDING_RADIUS) drawCell(cell, time);
     for (const cell of cells) drawName(cell);
     drawPopups(now);
-    drawMap(density);
+    if (!watching) drawMap(density);
   }
 
   function circle(x, y, r) {

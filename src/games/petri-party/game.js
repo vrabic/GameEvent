@@ -39,6 +39,7 @@ export class PetriParty {
     this.playTicks = (options.minutes * 60_000) / STEP_MS;
     this.bots = new Set();
     this.people = new Set();
+    this.screens = new Set(); // big screens, which watch the whole dish
     this.lastSpot = new Map(); // where to look while a player is out
     const starters = players();
     this.dish = new Dish(starters.length, { random });
@@ -89,6 +90,9 @@ export class PetriParty {
       }
       this.sendTo(id, { k: 'cells', n: this.tick, x: Math.round(x), y: Math.round(y), v: Math.round(view), c: cells });
     }
+    if (!this.screens.size) return;
+    const everything = { k: 'cells', n: this.tick, x: 0, y: 0, v: this.dish.radius, c: shapes.flatMap((s) => s.data) };
+    for (const id of this.screens) this.sendTo(id, everything);
   }
 
   // Middle of the screen and half the side of the square it covers. Bigger
@@ -181,6 +185,13 @@ export class PetriParty {
   onPlayerConnected(playerId) {
     if (this.phase !== 'over') this.#seat({ id: playerId, bot: false });
     this.sendTo(playerId, this.#sync());
+    this.#sendCells();
+  }
+
+  /** A big screen started watching. It is no player and sees everything. */
+  onScreenConnected(screenId) {
+    this.screens.add(screenId);
+    this.sendTo(screenId, this.#sync());
     this.#sendCells();
   }
 

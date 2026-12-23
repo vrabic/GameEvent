@@ -192,3 +192,14 @@ test('broken input changes nothing', () => {
   assert.deepEqual(m.game.dish.players.get(1).aim, { x: 0, y: 0 });
   assert.equal(m.game.dish.piecesOf(1).length, 1);
 });
+
+test('a big screen gets the whole dish, players still do not', () => {
+  const m = match([person(1), person(2)]);
+  m.game.onScreenConnected('screen-1');
+  assert.equal(m.direct.get('screen-1')[0].k, 'sync');
+  m.game.dish.piecesOf(1)[0].x = -900;
+  m.game.dish.piecesOf(2)[0].x = 900;
+  m.play(62);
+  assert.equal(m.direct.get('screen-1').at(-1).c.length, 12);
+  assert.equal(m.direct.get(1).at(-1).c.length, 6);
+});
