@@ -36,6 +36,12 @@ function match(count, options = {}, bots = []) {
   return m;
 }
 
+// Everything the messages say, without the names of their fields: "drawer" is also a word to draw.
+function told(messages) {
+  const values = (x) => (x && typeof x === 'object' ? Object.values(x).flatMap(values) : [x]);
+  return values(messages).join('\n');
+}
+
 test('words are distinct and drawable by the rules', () => {
   assert.ok(words.length > 250);
   assert.equal(new Set(words).size, words.length);
@@ -75,11 +81,11 @@ test('only those entitled to it ever receive the word', () => {
   m.game.onPlayerConnected(2); // a reload
   assert.equal(m.inbox.get(2).at(-1).word, 'lighthouse');
   for (const id of [4, 'screen-1']) {
-    const seen = JSON.stringify(m.inbox.get(id));
+    const seen = told(m.inbox.get(id));
     for (const secret of secrets) assert.ok(!seen.includes(secret), secret);
     assert.ok(!seen.includes('lighthose'));
   }
-  assert.ok(!JSON.stringify(m.inbox.get(3)).includes('lighthouse'));
+  assert.ok(!told(m.inbox.get(3)).includes('lighthouse'));
   // Hints have come, but never the whole word.
   assert.equal(m.state(4).word.replaceAll('_', '').length, 3);
   m.until('reveal');
@@ -283,17 +289,16 @@ test('one person can play against bots', () => {
   m.until('reveal');
   assert.ok(m.inbox.get(1).some((x) => x.k === 'say'));
   const seen = new Set();
-  const received = new Map(); // how many messages each had when the drawing began
   while (!m.standings) {
-    if (m.game.phase !== 'draw') for (const id of [1, 'screen-1']) received.set(id, m.inbox.get(id).length);
+    const received = [1, 'screen-1'].map((id) => [id, m.inbox.get(id).length]);
     m.steps(1);
     if (m.game.phase === 'draw' && m.game.drawer !== 1) {
       seen.add(m.game.word);
       if (m.game.ticksLeft === 100) assert.ok(m.game.picture.strokes.length > 1);
-      // Neither the person nor a big screen is told what the bot draws. In an
-      // earlier turn, somebody may have guessed the same word by chance.
+      // Neither the person nor a big screen is told what the bot draws. Only new
+      // messages count: in an earlier turn, a bot may have guessed the same word.
       for (const [id, before] of received) {
-        assert.ok(!JSON.stringify(m.inbox.get(id).slice(before)).includes(m.game.word), m.game.word);
+        assert.ok(!told(m.inbox.get(id).slice(before)).includes(m.game.word), m.game.word);
       }
     }
   }
