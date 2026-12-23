@@ -9,6 +9,7 @@ import { DeskDerby } from './desk-derby/game.js';
 import { RubbleRumble } from './rubble-rumble/game.js';
 import { InkHunch } from './ink-hunch/game.js';
 import { WonkyGreens } from './wonky-greens/game.js';
+import { TopHeavy } from './top-heavy/game.js';
 import { FlusterFive } from './fluster-five/game.js';
 
 // Every game the portal offers, one line each, in the order shown to the host.
@@ -25,5 +26,6 @@ export const games = new Map([
   RubbleRumble,
   InkHunch,
   WonkyGreens,
+  TopHeavy,
   FlusterFive,
 ].map((game) => [game.id, game]));
