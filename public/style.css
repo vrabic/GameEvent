@@ -90,6 +90,37 @@ button:disabled, select:disabled { opacity: .5; cursor: default; }
 .board svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: translateZ(calc(var(--i) * 4px)); fill: none; stroke-width: 9; stroke-linejoin: round; stroke-linecap: round; opacity: .55; }
 .board svg:last-child { opacity: 1; filter: drop-shadow(0 0 10px rgba(255, 255, 255, .5)); }
 
+/* In the preview of one game: a picture from that game, as a tilted pane. */
+#shot {
+  width: min(680px, 92%); border: 2px solid var(--holo); border-radius: 18px; transform: rotateY(-16deg) rotateX(7deg);
+  box-shadow: -3px 4px 0 var(--edge), -6px 8px 0 var(--edge), 0 0 60px rgba(0, 160, 215, .45), 0 40px 60px rgba(0, 0, 0, .5);
+}
+@media (max-width: 860px) { #shot { margin: 8px 0 36px; transform: none; } }
+
+/* a game's picture with its name on it */
+.cover {
+  position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; min-height: 92px; padding: 12px; overflow: hidden;
+  aspect-ratio: 16 / 10; border: var(--glass-line); border-radius: 18px; background: var(--glass); box-shadow: var(--glass-depth); text-align: start; isolation: isolate;
+}
+.cover img { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cover::after { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(transparent 35%, rgba(15, 19, 23, .88)); }
+.cover strong { font-size: 20px; line-height: 1.2; }
+.cover button { flex: none; background: rgba(15, 19, 23, .72); }
+.side .cover { margin-top: 6px; aspect-ratio: 2 / 1; }
+.side .cover strong { font-size: 26px; }
+
+#games {
+  width: min(1080px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: clamp(14px, 2vw, 26px); overflow-y: auto;
+  border: var(--glass-line); border-radius: 24px; background: var(--dark); color: #fff;
+}
+#games::backdrop { background: rgba(8, 11, 14, .72); }
+#games header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+#games h2 { font-size: 28px; }
+#game-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 18px 14px; }
+#game-list .cover { width: 100%; }
+#game-list [aria-pressed=true] { border-color: var(--orange); outline: 2px solid var(--orange); }
+@media (max-width: 560px) { #game-list { grid-template-columns: 1fr 1fr; gap: 14px 10px; } #game-list .cover { padding: 8px 10px; } #game-list strong { font-size: 16px; } }
+
 /* lobby */
 .side { flex: 1 1 320px; padding: clamp(20px, 3vw, 44px); display: flex; flex-direction: column; gap: 20px; }
 .side label, .side legend { display: block; margin-bottom: 6px; padding: 0; }
