@@ -47,7 +47,8 @@ export const styles = `
 .derby-map canvas { display: block; }
 [data-big] .derby-map, [data-big] .derby-sound { display: none; }
 [data-big] .derby-order { font-size: 20px; width: 260px; }
-.derby-sound { right: 14px; bottom: 14px; min-height: 44px; padding: 0 16px; color: #fff; font: inherit; cursor: pointer; }
+/* The bottom right corner belongs to the platform's reactions button. */
+.derby-sound { right: 70px; bottom: 14px; min-height: 44px; padding: 0 16px; color: #fff; font: inherit; cursor: pointer; }
 
 .derby-banner { position: absolute; inset: 16% 16px auto; text-align: center; pointer-events: none; }
 .derby-banner strong {
@@ -96,10 +97,10 @@ export const styles = `
 .derby-touch svg { width: 34px; height: 34px; display: block; margin: auto; fill: currentColor; }
 .derby-touch button:nth-child(1) { left: 14px; }
 .derby-touch button:nth-child(2) { left: 104px; }
-.derby-touch button:nth-child(3) { right: 104px; }
-.derby-touch button:nth-child(4) { right: 14px; }
+.derby-touch button:nth-child(3) { right: 104px; bottom: calc(70px + env(safe-area-inset-bottom)); }
+.derby-touch button:nth-child(4) { right: 14px; bottom: calc(70px + env(safe-area-inset-bottom)); }
 .derby[data-touch] .derby-map { bottom: auto; top: 176px; }
-.derby[data-touch] .derby-sound { bottom: 112px; }
+.derby[data-touch] .derby-sound { right: auto; left: 14px; bottom: 112px; }
 
 @media (max-width: 760px), (max-height: 520px) {
   .derby { font-size: 14px; }
