@@ -73,10 +73,56 @@ eintragen. Schick ihn also nur an die Leute, die mitspielen.
 Steht im Protokoll `Open Trivia Database cannot be reached`, kommt die Synology
 nicht zu opentdb.com. Das Quiz nimmt dann eigene und eingebaute Fragen.
 
-## Aktualisieren
+## Automatisch aktualisieren
 
-Jede Änderung auf `main` ergibt ein neues Image. Nicht während eines Spiels
-aktualisieren: Ein Neustart beendet alle Räume und löscht ihre Ranglisten.
+Jede Änderung auf `main` ergibt ein neues Image. Eine Aufgabe in DSM holt es jede
+Nacht ab. Sie startet den Container nur neu, wenn es wirklich eine neue Version gibt.
+Ein Neustart beendet alle Räume und löscht ihre Ranglisten, darum läuft sie um 5 Uhr.
+
+1. Öffne **Systemsteuerung > Aufgabenplaner**. Lass vorhandene Aufgaben, wie sie sind.
+2. Wähle **Erstellen > Geplante Aufgabe > Benutzerdefiniertes Skript**.
+3. **Allgemein:** Name `GameEvent aktualisieren`, Benutzer `root`. Docker braucht
+   diese Rechte.
+4. **Zeitplan:** täglich, 05:00 Uhr, keine Wiederholung am selben Tag.
+5. **Aufgabeneinstellungen:** Füge dieses Skript ein. Liegt der Ordner nicht auf
+   `volume1`, passe die Zeile mit `cd` an. Den genauen Pfad zeigt die File Station
+   in den Eigenschaften des Ordners `gameevent`.
+
+   ```sh
+   set -e
+   export PATH="$PATH:/usr/local/bin"
+   cd /volume1/docker/gameevent
+   docker compose pull --quiet
+   docker compose up -d
+   docker image prune -f --filter "label=org.opencontainers.image.source=https://github.com/vrabic/gameevent"
+   ```
+
+   Die letzte Zeile räumt nur alte Images dieses Portals weg, keine anderen.
+6. Speichere die Aufgabe, markiere sie und wähle einmal **Ausführen**. Unter
+   **Aktion > Ergebnis anzeigen** muss der Status normal (0) sein. Danach öffnet sich
+   das Portal wie vorher.
+
+**Sofort aktualisieren:** Markiere die Aufgabe und wähle **Ausführen**. Tu das nicht,
+während gespielt wird.
+
+**Pause vor einem Spieleabend:** Nimm den Haken bei der Aufgabe weg, wenn bis dahin
+nichts Neues mehr dazukommen soll.
+
+Heißt das Projekt im Container Manager anders als sein Ordner, ergänze in beiden
+Zeilen den Projektnamen: `docker compose -p <projektname> ...`. Sonst entsteht ein
+zweites Projekt, und der Port ist belegt.
+
+Watchtower ist hier nicht nötig. Das ursprüngliche Projekt wird seit Dezember 2025
+nicht mehr gepflegt. Läuft es bei dir schon für alle Container, aktualisiert es auch
+dieses Portal, möglicherweise mitten im Spiel. Ergänze dann in der Compose-Datei unter
+`gameevent`:
+
+```yaml
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"
+```
+
+### Von Hand
 
 1. **Container Manager > Projekt > gameevent > Aktion > Stoppen**
 2. **Aktion > Erstellen**: Die Synology lädt das neue Image und startet es.
@@ -115,6 +161,11 @@ Du hilfst jemandem, dieses Portal auf einer Synology in Betrieb zu nehmen.
 - Frag nie nach Passwörtern. Die Person klickt in DSM selbst, außer sie bittet dich
   ausdrücklich, es zu übernehmen, und du hast Zugriff darauf.
 - Ändere nichts an bestehenden Reverse-Proxy-Regeln, Zertifikaten oder Containern.
+- Läuft das Portal schon und es geht nur um Updates, beginne bei
+  [Automatisch aktualisieren](#automatisch-aktualisieren). Lass dir zuerst den Pfad des
+  Projekts und seinen Namen im Container Manager sagen.
+- Ändere oder lösche keine vorhandenen Aufgaben im Aufgabenplaner. Prüfe aber, ob eine
+  davon schon alle Container aktualisiert.
 - Das Repository muss nicht geändert werden, das Image ist fertig gebaut.
 - Die Namen der Schaltflächen können je nach DSM-Version leicht abweichen.
 
