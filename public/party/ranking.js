@@ -80,6 +80,7 @@ export function finaleView(ranking, { colorOf, me = null }) {
     confetti.append(bit);
   }
   root.append(confetti, el('h2', '', text), podium(ranking.map((p) => ({ ...p, text: `${p.points} points` })), { colorOf }));
-  if (ranking.length > 3) root.append(rankingList(ranking.slice(3), { colorOf, me }));
+  // Only the totals count now, not what the last match changed.
+  if (ranking.length > 3) root.append(rankingList(ranking.slice(3).map((p) => ({ ...p, gained: 0, was: null })), { colorOf, me }));
   return root;
 }

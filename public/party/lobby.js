@@ -21,7 +21,7 @@ export function createParty({ colorOf, send, me, avatar, onSecondClick }) {
   let finaleShown = false;
 
   const wall = createPlayerWall({ colorOf });
-  $('players').append(wall.root);
+  $('wall').append(wall.root);
 
   const picker = createAvatarPicker({
     value: null,
