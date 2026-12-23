@@ -10,6 +10,7 @@ A game with the id `my-game` consists of
 | --- | --- |
 | `src/games/my-game/game.js` | the server half, a class |
 | `public/games/my-game/view.js` | the browser half, exports `view` |
+| `public/games/my-game/cover.jpg` | a picture from the game, 960 × 600, under 100 KB, for the host's choice and the preview |
 | one import and one line in `src/games/index.js` | registers it |
 
 Everything else can live in those two folders. Browser code cannot import from
@@ -90,7 +91,8 @@ export const view = {
 ```
 
 - `root` is an empty element that fills the window below a slim bar with the
-  game's title, "Leave" and, for the host, "End match". Put your styles in a
+  game's title, "Leave", the emoji button and, for the host, "End match". The
+  platform puts nothing on top of `root` until somebody opens the emojis. Put your styles in a
   `<style>` inside it, or build them on the variables in `public/style.css`.
 - `me` is the player's id, or `null` on a big screen: then show the whole field,
   no controls and no "you". `room.players` has everyone with `id`, `name`,

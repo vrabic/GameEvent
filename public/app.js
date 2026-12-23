@@ -25,6 +25,14 @@ let room = null;
 let match = null; // { view, waiting: messages that came before the view was loaded }
 const loaded = new Map(); // game id => its view module
 let wantedBots = 0;
+const previewed = offline ? document.documentElement.dataset.game : undefined; // the one game a preview is about
+
+const coverOf = (id) => new URL(`./games/${id}/cover.jpg`, import.meta.url).href;
+function showCover(img, id) {
+  img.onload = () => { img.hidden = false; };
+  img.onerror = () => { img.hidden = true; }; // a game without a picture shows its name only
+  if (img.src !== coverOf(id)) img.src = coverOf(id);
+}
 
 const party = createParty({ colorOf, send: (message) => line.send(message), me: () => me, onSecondClick, device, avatar: { get: () => device.get('avatar'), set: (value) => device.set('avatar', value) } });
 
@@ -82,6 +90,7 @@ function forgetSeat() {
 }
 
 function show(id) {
+  if (id !== 'lobby') $('games').close();
   for (const main of document.querySelectorAll('main')) main.hidden = main.id !== id;
 }
 
@@ -111,6 +120,11 @@ if (offline) {
   $('intro').textContent = 'This preview runs on your device only, so your opponents are bots.';
   $('create').textContent = 'Try it against bots';
   $('create').className = 'primary';
+}
+if (previewed) {
+  $('title').textContent = document.documentElement.dataset.title;
+  $('board').hidden = true;
+  showCover($('shot'), previewed);
 }
 
 function enter(message) {
@@ -153,8 +167,10 @@ function drawLobby() {
 
   $('code-block').hidden = offline;
   $('room-code').textContent = room.code;
-  $('game').replaceChildren(...room.games.map((g) => new Option(g.title, g.id, false, g.id === room.game)));
-  $('game').disabled = !isHost;
+  $('game-title').textContent = game.title;
+  showCover($('game-cover'), game.id);
+  $('change-game').hidden = !isHost || room.games.length < 2;
+  if (!isHost) $('games').close();
   $('about').textContent = view?.about ?? '';
 
   $('options').replaceChildren(...(view?.options ?? []).map(({ key, label, values }) => {
@@ -208,7 +224,25 @@ function drawResult(view) {
   $('scoring').textContent = view?.scoring ?? '';
 }
 
-$('game').addEventListener('change', () => line.send({ t: 'pick', game: $('game').value }));
+$('change-game').addEventListener('click', () => {
+  $('game-list').replaceChildren(...room.games.map((g) => {
+    const card = el('button', 'cover');
+    const picture = el('img');
+    card.type = 'button';
+    card.setAttribute('aria-pressed', String(g.id === room.game));
+    picture.alt = '';
+    showCover(picture, g.id);
+    card.append(picture, el('strong', '', g.title));
+    card.addEventListener('click', () => {
+      line.send({ t: 'pick', game: g.id });
+      $('games').close();
+    });
+    return card;
+  }));
+  $('games').showModal();
+});
+$('close-games').addEventListener('click', () => $('games').close());
+$('games').addEventListener('click', (event) => { if (event.target === $('games')) $('games').close(); }); // beside the window
 $('fewer').addEventListener('click', () => line.send({ t: 'bots', count: --wantedBots }));
 $('more').addEventListener('click', () => line.send({ t: 'bots', count: ++wantedBots }));
 $('start').addEventListener('click', () => line.send({ t: 'start' }));
