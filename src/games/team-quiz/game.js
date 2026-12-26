@@ -5,6 +5,7 @@ const GRACE_MS = 400; // answers sent in the last moment still arrive
 const REVEAL_MS = 8000;
 const BOARD_MS = 7000;
 const FINAL_MS = 15_000;
+const SPEED_SHARE = 0.5; // this part of a round's points melts away with the clock
 const ASK_AFTER = 3; // "Ask the team" needs this many answers to show
 
 export const LADDERS = {
@@ -59,6 +60,7 @@ export class TeamQuiz {
     this.answers = this.#shuffle([this.question.right, ...this.question.wrong]);
     this.right = this.answers.indexOf(this.question.right);
     this.picks = new Map();
+    this.pickedAt = new Map(); // player id => time left at the last change of the answer
     this.hidden = new Map(); // player id => the two answers a 50:50 took away
     this.outcome = null;
     this.phase = 'question';
@@ -70,15 +72,21 @@ export class TeamQuiz {
 
   #reveal() {
     const counts = [0, 0, 0, 0];
-    const winners = [];
+    const gains = {}; // only for those who had it right
     for (const [id, pick] of this.picks) {
       counts[pick]++;
       if (pick !== this.right) continue;
-      winners.push(id);
-      this.scores.set(id, (this.scores.get(id) ?? 0) + this.ladder[this.round]);
+      gains[id] = this.#points(this.pickedAt.get(id));
+      this.scores.set(id, (this.scores.get(id) ?? 0) + gains[id]);
     }
-    this.outcome = { right: this.right, counts, winners };
+    this.outcome = { right: this.right, counts, gains };
     this.#enter('reveal', REVEAL_MS);
+  }
+
+  // All points of the round for an answer at once, half of them at the last moment.
+  #points(msLeft) {
+    const left = Math.max(0, msLeft) / (this.options.seconds * 1000);
+    return Math.round(this.ladder[this.round] * (1 - SPEED_SHARE * (1 - left)));
   }
 
   #enter(phase, ms) {
@@ -157,11 +165,13 @@ export class TeamQuiz {
     this.broadcast(this.#state());
   }
 
-  // The last choice before the clock stops counts.
+  // The last choice before the clock stops counts, and so does its time. Sending
+  // the same choice again costs nothing.
   #answer(id, pick) {
     if (pick < 0 || pick > 3 || this.hidden.get(id)?.includes(pick) || this.picks.get(id) === pick) return;
     this.changed ||= !this.picks.has(id);
     this.picks.set(id, pick);
+    this.pickedAt.set(id, this.msLeft);
     this.#sendOwn(id);
   }
 
