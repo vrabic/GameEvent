@@ -1,0 +1,133 @@
+.ip { --pad: clamp(14px, 3.6vw, 52px); height: 100%; overflow-y: auto; display: flex; flex-direction: column; scroll-padding: 140px 0 24px; }
+.ip h1 { line-height: 1.1; letter-spacing: -.01em; text-wrap: balance; }
+.ip h1::after { content: none; }
+.ip button { flex: none; }
+.ip-page { flex: 1 0 auto; width: 100%; max-width: 1440px; margin: 0 auto; padding: clamp(10px, 1.8vh, 22px) var(--pad) 28px; display: flex; flex-direction: column; gap: clamp(10px, 2vh, 22px); }
+.ip-body { flex: 1; display: flex; flex-direction: column; gap: clamp(14px, 2.4vh, 26px); }
+.ip-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
+.ip-line > :first-child { flex: 1 1 150px; }
+.ip-pause { display: flex; align-items: center; gap: 12px; color: var(--orange-light); font-weight: 600; }
+.ip-pause button { min-height: 44px; color: #fff; }
+
+/* ---- the board: letter, what it is about, clock. Stays in view above the keyboard. */
+.ip-head { position: sticky; z-index: 2; top: 0; flex: none; display: flex; align-items: center; gap: clamp(12px, 2.4vw, 34px); padding: clamp(8px, 1.6vh, 18px) max(var(--pad), calc(50% - 720px + var(--pad))); background: linear-gradient(rgba(29, 39, 47, .97), rgba(17, 23, 28, .97)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 14px 28px rgba(0, 0, 0, .35); }
+.ip-title { flex: 1; }
+.ip-title h1 { font-size: clamp(22px, min(3.4vw, 5.6vh), 46px); }
+.ip-title p { margin-top: 6px; font-size: clamp(15px, 1.4vw, 19px); }
+.ip-bar { position: absolute; inset: auto 0 0; height: 4px; background: rgba(143, 220, 245, .16); }
+.ip-bar::after { content: ''; display: block; height: 100%; background: linear-gradient(90deg, var(--holo), var(--orange)); transform: scaleX(var(--left, 0)); transform-origin: left; }
+
+.ip-flap { --h: 60px; position: relative; flex: none; height: var(--h); width: calc(var(--h) * .82); perspective: calc(var(--h) * 4); font-size: calc(var(--h) * .8); filter: drop-shadow(0 calc(var(--h) * .06) 0 var(--edge)) drop-shadow(0 10px 14px rgba(0, 0, 0, .5)); }
+.ip-flap i { position: absolute; left: 0; right: 0; height: calc(50% - 1px); overflow: hidden; font-style: normal; backface-visibility: hidden; }
+.ip-flap .top { top: 0; border-radius: calc(var(--h) * .1) calc(var(--h) * .1) 0 0; background: linear-gradient(#41525f, #2b3843); transform-origin: bottom; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45); }
+.ip-flap .bottom { bottom: 0; border-radius: 0 0 calc(var(--h) * .1) calc(var(--h) * .1); background: linear-gradient(#222d36, #2d3b46); transform-origin: top; }
+.ip-flap .fall, .ip-flap .land { opacity: 0; }
+.ip-flap b { position: absolute; left: 0; right: 0; height: var(--h); line-height: var(--h); text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ip-flap .top b { top: 0; }
+.ip-flap .bottom b { bottom: 0; }
+.ip-letter { --h: clamp(76px, min(13vw, 21vh), 168px); color: var(--orange); }
+.ip-letter b { text-shadow: 0 0 calc(var(--h) * .22) rgba(241, 130, 67, .65); }
+.ip-clock { display: flex; gap: 4px; transition: opacity .3s; }
+.ip-clock.off { opacity: 0; }
+.ip-digit { --h: clamp(44px, min(6vw, 11vh), 84px); width: calc(var(--h) * .68); }
+.hot .ip-digit { color: var(--alarm); }
+.hot .ip-bar::after { background: var(--alarm); }
+
+/* ---- the categories of the round */
+.ip-topics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; margin: auto 0; padding: 0; list-style: none; perspective: 900px; }
+.ip-topics li { padding: clamp(14px, 3vh, 34px) 24px; border: var(--glass-line); border-radius: 18px; background: var(--glass); box-shadow: var(--glass-depth); font-size: clamp(20px, 2.4vw, 32px); font-weight: 600; animation: ip-turn .5s calc(var(--n, 0) * .12s + .2s) both; }
+.ip-topics li:nth-child(2) { --n: 1; } .ip-topics li:nth-child(3) { --n: 2; } .ip-topics li:nth-child(4) { --n: 3; } .ip-topics li:nth-child(5) { --n: 4; } .ip-topics li:nth-child(6) { --n: 5; }
+.ip-topics.still li { animation: none; }
+@keyframes ip-turn { from { opacity: 0; transform: rotateX(80deg); } }
+
+/* ---- writing */
+.ip-form { display: flex; flex-direction: column; gap: 18px; }
+.ip-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px 28px; }
+.ip-field { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 5px 12px; }
+.ip-field label { font-size: 19px; }
+.ip-field small { font-size: 15px; }
+.ip-field input { grid-area: 2 / 1 / 3 / 3; border-width: 0; box-shadow: 0 5px 0 -1px var(--edge); }
+.ip-field input.good { box-shadow: 0 5px 0 -1px var(--orange); }
+.ip-field input.wrong { box-shadow: inset 0 0 0 3px var(--alarm), 0 5px 0 -1px var(--alarm); }
+.ip .warn { color: var(--orange-light); font-weight: 600; }
+.ip-form .primary { align-self: flex-start; }
+.ip-form .primary:disabled { background: var(--glass); box-shadow: none; color: #fff; opacity: .75; }
+.ip-people { margin-top: auto; }
+.ip-people p { margin-bottom: 8px; font-weight: 600; }
+.ip-crowd { display: flex; flex-wrap: wrap; gap: 7px; }
+.ip-crowd .pt-avatar { width: 42px; height: 42px; padding: 7px; border-radius: 50%; background: radial-gradient(closest-side, #1a232a 84%, transparent 86%), conic-gradient(var(--orange) calc(var(--share) * 1turn), rgba(255, 255, 255, .2) 0); }
+
+/* ---- judging */
+.ip-steps { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; padding: 0; list-style: none; }
+.ip-steps li { padding-bottom: 3px; border-bottom: 3px solid rgba(255, 255, 255, .16); }
+.ip-steps .past { border-color: var(--blue); }
+.ip-steps .now { border-color: var(--orange); font-weight: 600; }
+.ip-answers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px 14px; margin: 0; padding: 0; list-style: none; }
+.ip-answers.many { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 13px 12px; }
+.ip .ip-card {
+  position: relative; width: 100%; height: 100%; min-height: 78px; padding: 10px 14px; display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; gap: 6px 10px;
+  border: 2px solid transparent; border-radius: 16px; color: #fff; text-align: start; font-size: 15px; font-weight: 400; line-height: 1.25;
+  background: linear-gradient(135deg, #34434e, #1b242b) padding-box, linear-gradient(115deg, rgba(255, 255, 255, .5), rgba(90, 190, 225, .5) 50%, rgba(241, 130, 67, .5)) border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 6px 0 -1px var(--edge), 0 16px 24px rgba(0, 0, 0, .4);
+}
+.ip-card strong { grid-column: 1; font-size: 20px; line-height: 1.15; }
+.many .ip-card strong { font-size: 18px; }
+.ip-by { grid-column: 1; display: flex; align-items: center; gap: 7px; }
+.ip-by .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ip-faces { flex: none; display: flex; align-items: center; gap: 2px; }
+.ip-faces .pt-avatar { width: 24px; height: 24px; }
+.ip-map, .ip-votes { grid-column: 2; white-space: nowrap; }
+.ip-map { grid-row: 2; color: var(--holo-light); }
+.ip-votes { grid-row: 1; font-weight: 600; color: var(--orange-light); }
+.ip-points { grid-area: 1 / 2; justify-self: end; font-size: 24px; line-height: 1; color: var(--orange-light); font-variant-numeric: tabular-nums; animation: ip-pop .3s both; }
+@keyframes ip-pop { from { opacity: 0; transform: scale(1.8); } }
+.ip .ip-card:disabled { opacity: 1; }
+.ip .ip-card.mine { background: linear-gradient(135deg, #7a4526, #4b2f20) padding-box, linear-gradient(115deg, #f8d2b0, #5abee1 45%, #f18243) border-box; }
+.ip .ip-card.objected { border-color: var(--alarm); background: linear-gradient(135deg, #34434e, #1b242b); }
+.ip-card.out strong { text-decoration: line-through; text-decoration-color: var(--alarm); text-decoration-thickness: 3px; }
+.ip .ip-card.out { box-shadow: none; }
+.ip-card.out .ip-faces { opacity: .4; }
+.ip-card.out .ip-points { color: #fff; }
+.ip-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
+.ip:not(.ip-screen) .ip-foot { position: sticky; bottom: 12px; align-self: flex-start; }
+.ip-foot .primary:disabled { opacity: 1; background: #333942; box-shadow: none; color: #fff; }
+
+/* ---- standings */
+.ip-rows { margin: 0; padding: 0; list-style: none; columns: 3 290px; column-gap: 24px; }
+.ip-rows li { break-inside: avoid; display: flex; align-items: center; gap: 12px; min-height: 42px; margin-bottom: 6px; padding: 4px 16px; border-radius: 12px; background: linear-gradient(100deg, rgba(255, 255, 255, .15), rgba(255, 255, 255, .05)); }
+.ip-rows li.me { background: var(--lit); color: var(--dark); }
+.ip-rows .pt-avatar { width: 30px; height: 30px; }
+.ip-rows li.me .pt-avatar { padding: 3px; border-radius: 50%; background: var(--dark); }
+.ip-rows .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ip-rows .rank { width: 1.6em; }
+.ip-rows .score { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* A projector is read from across the room, and nobody can scroll it. */
+.ip-screen .ip-page { max-width: none; }
+.ip-screen .ip-head { padding-inline: var(--pad); }
+.ip-screen .ip-answers.many { grid-template-columns: repeat(5, 1fr); }
+@media (min-width: 1700px) { .ip-screen > * { zoom: 1.25; } }
+@media (min-width: 3000px) { .ip-screen > * { zoom: 2.4; } }
+
+@media (max-width: 560px) {
+  .ip { scroll-padding-top: 120px; }
+  .ip-head { gap: 12px; }
+  .ip-line > :first-child { flex-basis: 110px; }
+  .ip-pause { gap: 8px; }
+  .ip-pause button { padding: 0 12px; }
+  .ip-letter { --h: 68px; }
+  .ip-digit { --h: 42px; }
+  .ip-topics { gap: 12px; margin: 0; }
+  .ip-topics li { padding: 14px 18px; }
+  .ip-fields { gap: 10px; }
+  .ip-field label { font-size: 17px; }
+  .ip-field input { height: 48px; }
+  .ip-form .primary { align-self: stretch; }
+  .ip-answers, .ip-answers.many { grid-template-columns: 1fr; gap: 10px; }
+  .ip .ip-card { min-height: 64px; padding: 8px 12px; }
+  .ip:not(.ip-screen) .ip-foot { bottom: 0; align-self: stretch; margin: 0 calc(var(--pad) * -1) -28px; padding: 12px var(--pad) 18px; background: rgba(17, 23, 28, .94); box-shadow: 0 -10px 24px rgba(0, 0, 0, .4); }
+  .ip-foot .primary { flex: 1; }
+}
+/* With the keyboard open, the fields need the room. */
+@media (max-height: 480px) { .ip-title p { display: none; } .ip-letter { --h: 56px; } }
+@media (prefers-reduced-motion: reduce) { .ip-topics li, .ip-points { animation: none; } }
