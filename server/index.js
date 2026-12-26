@@ -79,7 +79,10 @@ export async function startServer({ port = 3000, host, questions } = {}) {
     clearInterval(heartbeat);
     for (const socket of sockets.clients) socket.terminate();
     for (const room of [...registry.rooms.values()]) room.close();
-    await new Promise((resolve) => { http.close(resolve); });
+    await new Promise((resolve) => {
+      http.close(resolve);
+      http.closeAllConnections(); // otherwise a stuck request keeps the server alive until it is killed
+    });
     await quiz.close();
   };
 
