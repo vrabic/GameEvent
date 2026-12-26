@@ -190,6 +190,41 @@ So findest du heraus, warum das nicht klappt:
 | `EHOSTUNREACH`, `ENETUNREACH`, `ETIMEDOUT`, `ECONNREFUSED` oder `UND_ERR_CONNECT_TIMEOUT` | Etwas blockiert die Verbindung nach außen, etwa die Firewall der Synology, der Router oder ein Werbeblocker im Netz. |
 | Ein Zertifikatsfehler | Die Uhrzeit der Synology stimmt nicht, oder etwas im Netz öffnet die HTTPS-Verbindung. |
 
+### Die Firewall der Synology lässt den Container nicht hinaus
+
+Das Portal ist erreichbar, aber aus dem Container endet jede Verbindung in einer
+Zeitüberschreitung (`EAI_AGAIN`, `ETIMEOUT`, `ETIMEDOUT`), während die Synology selbst
+online ist. Dann verwirft oft eine Regel „alles verbieten“ auch den Verkehr der Container.
+Dieser Befehl zeigt als `root` das Netz des Portals, zum Beispiel `172.20.0.0/16`:
+
+```sh
+docker network inspect -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}' gameevent_default
+```
+
+Lege unter **Control Panel > Security > Firewall > Edit Rules** bei **All interfaces** eine
+Regel an und ziehe sie über die Regel, die alles verbietet:
+
+- Ports: Custom, Destination port, Protocol All, `53,443`
+- Source IP: Specific IP, Subnet, mit dem Netz des Portals
+- Action: Allow
+
+Als Quelle steht dort nur das interne Netz des Portals. Aus dem Internet wird dadurch
+nichts zusätzlich erreichbar. Vorhandene Regeln bleiben, wie sie sind.
+
+Docker kann dem Netz einen anderen Bereich geben, wenn das Projekt gestoppt und neu erstellt
+wird. Dann passt die Regel nicht mehr. Die nächtliche Aktualisierung ändert ihn nicht. Um ihn
+festzulegen, ergänze ganz unten in der Compose-Datei, ohne Einrückung, dein eigenes Netz:
+
+```yaml
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+```
+
+Die Änderung startet das Portal einmal neu.
+
 Steht `TRIVIA: off` in der Compose-Datei, ist das Laden absichtlich abgeschaltet.
 
 ## Hinweise für Claude
