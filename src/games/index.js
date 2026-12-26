@@ -14,6 +14,7 @@ import { TugTempo } from './tug-tempo/game.js';
 import { TopHeavy } from './top-heavy/game.js';
 import { FlusterFive } from './fluster-five/game.js';
 import { HullTruth } from './hull-truth/game.js';
+import { InitialPanic } from './initial-panic/game.js';
 
 // Every game the portal offers, one line each, in the order shown to the host.
 // What a game has to provide is described in docs/adding-a-game.md.
@@ -34,4 +35,5 @@ export const games = new Map([
   TopHeavy,
   FlusterFive,
   HullTruth,
+  InitialPanic,
 ].map((game) => [game.id, game]));
