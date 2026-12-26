@@ -1,0 +1,116 @@
+.gt {
+  --foil: linear-gradient(115deg, #f8d2b0, #5abee1 45%, #f18243);
+  height: 100%; overflow-y: auto; display: flex; flex-direction: column;
+}
+.gt-page { flex: 1 0 auto; width: 100%; max-width: 1440px; margin: 0 auto; padding: clamp(12px, 2vh, 28px) clamp(14px, 3.6vw, 52px) 28px; display: flex; flex-direction: column; gap: clamp(12px, 2.2vh, 28px); }
+.gt h1 { max-width: 24em; font-size: clamp(25px, min(3.8vw, 6.4vh), 54px); letter-spacing: -.01em; line-height: 1.12; text-wrap: balance; }
+.gt h1::after { content: none; }
+.gt h1.small { max-width: none; font-size: clamp(18px, min(2vw, 3.4vh), 28px); }
+.gt-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
+.gt-line > :first-child { flex: 1 1 200px; }
+.gt-buttons { display: flex; align-items: center; gap: 10px; color: var(--orange-light); font-weight: 600; }
+.gt-buttons button { min-height: 44px; padding: 0 14px; color: #fff; }
+
+/* ---- the clock: a tape that winds back into its case */
+.gt-clock { --s: clamp(76px, min(11vw, 17vh), 132px); display: flex; align-items: center; margin: 4px 0 8px; font-weight: 600; }
+.gt-case { position: relative; z-index: 1; flex: none; width: var(--s); height: var(--s); perspective: 700px; }
+.gt-case i { position: absolute; inset: 0; border-radius: 26% 26% 12% 26%; background: var(--edge); transform: translate(calc(var(--n, 0) * -2px), calc(var(--n, 0) * 2px)); }
+.gt-case .front { border: 2px solid transparent; background: radial-gradient(circle at 34% 24%, #2f5163, var(--ground) 78%) padding-box, var(--foil) border-box; box-shadow: inset 0 0 26px rgba(90, 190, 225, .5), 0 0 44px rgba(90, 190, 225, .35); }
+.gt-case b { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--s) * .48); line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 #f49b67, 0 2px 0 #d9753c, 0 3px 0 #a9552a, -3px 0 12px rgba(0, 160, 215, .8), 3px 0 18px rgba(241, 130, 67, .8); }
+.gt-track { flex: 1; align-self: flex-end; height: calc(var(--s) * .4); margin: 0 14px 8px -6px; border-bottom: 2px solid rgba(90, 190, 225, .35); }
+.gt-strip {
+  position: relative; width: max(10px, calc(var(--left) * 100%)); height: 100%; border-radius: 0 3px 3px 0; overflow: visible; transition: width .12s linear;
+  background: linear-gradient(rgba(255, 255, 255, .35), transparent 45%), linear-gradient(90deg, #d9753c, var(--orange) 40%, var(--orange-light)); box-shadow: 0 5px 0 -1px var(--orange-edge), 0 10px 30px rgba(241, 130, 67, .4);
+}
+.gt-strip::before { --gap: calc(100cqw / var(--seconds)); content: ''; position: absolute; inset: 0 0 55% 0; background: repeating-linear-gradient(90deg, rgba(21, 26, 30, .7) 0 2px, transparent 2px var(--gap)); }
+.gt-track { container-type: inline-size; }
+.gt-strip::after { content: ''; position: absolute; right: -5px; top: -3px; bottom: -11px; width: 7px; border-radius: 2px; background: linear-gradient(#fff, #c5cacb 40%, #454c56); }
+.gt-clock.hot .gt-strip { background: linear-gradient(rgba(255, 255, 255, .35), transparent 45%), var(--alarm); }
+.gt-clock.hot b { color: #ffd9d0; }
+
+/* ---- the estimate */
+.gt-field { width: 100%; max-width: 980px; padding: clamp(16px, 2.2vw, 28px); border: var(--glass-line); border-radius: 22px; background: var(--glass); box-shadow: var(--glass-depth); }
+.gt-field label { font-size: 19px; }
+.gt-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+.gt-number { flex: 1 1 300px; display: flex; align-items: center; border-radius: 10px; background: #fff; color: var(--dark); }
+.gt-number:focus-within { outline: 3px solid var(--orange-light); outline-offset: 3px; }
+.gt-number input { flex: 1; height: 68px; border: 0; background: none; font-size: clamp(27px, 3vw, 38px); font-variant-numeric: tabular-nums; outline: none; }
+.gt-unit { flex: none; padding-right: 18px; font-size: 20px; }
+.gt-row button { min-height: 68px; }
+.gt-row > button:not(.primary) { font-size: 20px; }
+.gt-note { min-height: 1.45em; margin-top: 12px; }
+.gt-note.in { color: var(--orange-light); font-weight: 600; }
+.gt-crowd { margin-top: auto; }
+.gt-crowd p { margin-bottom: 8px; font-weight: 600; }
+.gt-faces { display: flex; flex-wrap: wrap; gap: 6px; }
+.gt-faces .pt-avatar { width: 38px; height: 38px; padding: 5px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 50%; opacity: .4; }
+.gt-faces .pt-avatar.in { opacity: 1; border-color: var(--orange); background: rgba(241, 130, 67, .3); }
+
+/* ---- the answer */
+.gt-spot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px clamp(18px, 3vw, 44px); min-height: 88px; }
+.gt-spot strong { font-size: clamp(28px, min(4vw, 7vh), 52px); line-height: 1.05; }
+.gt-spot > div { flex: 1 1 280px; }
+.gt-spot p { max-width: 42em; font-size: clamp(16px, 1.4vw, 20px); }
+.gt-spot.solved p:first-child { font-weight: 600; }
+.gt-spot.solved strong {
+  font-size: clamp(42px, min(6.6vw, 11vh), 96px); letter-spacing: -.01em; animation: gt-pop .5s .7s cubic-bezier(.2, 1.5, .5, 1) both;
+  text-shadow: 0 1px 0 #f8d2b0, 0 2px 0 #f49b67, 0 3px 0 #f18243, 0 4px 0 #d9753c, 0 5px 0 #a9552a, -5px 0 14px rgba(0, 160, 215, .75), 5px 0 26px rgba(241, 130, 67, .8);
+}
+.gt-spot.solved > div { animation: gt-rise .4s 1.1s both; }
+@keyframes gt-pop { from { opacity: 0; transform: scale(.5); } }
+@keyframes gt-rise { from { opacity: 0; transform: translateY(12px); } }
+
+/* ---- everybody on the tape */
+.gt-scale { --tape: 46px; position: relative; flex: none; height: calc(var(--rows, 2) * (var(--size, 44px) + 5px) + 26px + var(--tape) + 34px); }
+.gt-stand { position: absolute; inset: 0 0 calc(var(--tape) + 34px); }
+.gt-pin { position: absolute; left: 0; bottom: 0; width: var(--size); height: calc(var(--row) * (var(--size) + 5px) + var(--size) + 20px); transform: translateX(calc(var(--x) - 50%)); transition: transform .9s cubic-bezier(.5, 0, .2, 1), height .9s; animation: gt-drop .45s calc(var(--order) * 60ms) both; }
+.gt-pin::after { content: ''; position: absolute; left: calc(50% - 1px); top: var(--size); bottom: -4px; width: 2px; background: linear-gradient(rgba(143, 220, 245, .9), rgba(143, 220, 245, .35)); }
+.gt-pin .pt-avatar { display: block; width: var(--size); height: var(--size); padding: 14%; border: 2px solid rgba(143, 220, 245, .6); border-radius: 50%; background: #1c2932; box-shadow: 0 3px 0 var(--edge), 0 8px 16px rgba(0, 0, 0, .45); }
+.gt-pin.me .pt-avatar { border-color: var(--orange); background: #4b2f20; box-shadow: 0 3px 0 var(--orange-edge), 0 0 20px rgba(241, 130, 67, .7); }
+.gt-pin.me::after { background: var(--orange); }
+.gt-pin.best .pt-avatar { border-color: #fff; box-shadow: 0 3px 0 var(--orange-edge), 0 0 26px #fff; transition: box-shadow .3s 1.2s, border-color .3s 1.2s; }
+.gt-pin[data-side=left]::before, .gt-pin[data-side=right]::before { content: ''; position: absolute; bottom: -2px; width: 11px; height: 11px; border: solid var(--holo-light); border-width: 0 0 3px 3px; transform: rotate(45deg); left: 1px; }
+.gt-pin[data-side=right]::before { transform: rotate(225deg); left: auto; right: 1px; }
+@keyframes gt-drop { from { opacity: 0; translate: 0 -40px; } }
+.gt-tape { --gap: 14px; position: absolute; inset: auto 0 34px; height: var(--tape); overflow: hidden; border: 1px solid rgba(143, 220, 245, .6); border-radius: 8px; background: linear-gradient(rgba(143, 220, 245, .35), rgba(0, 122, 165, .3)); box-shadow: 0 6px 0 -1px var(--edge), 0 0 34px rgba(0, 160, 215, .35); }
+.gt-tape::before { content: ''; position: absolute; z-index: 1; inset: 0 0 62%; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .5) 0 1px, transparent 1px var(--gap)); }
+.gt-pulled { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(rgba(255, 255, 255, .35), transparent 45%), linear-gradient(90deg, #a9552a, var(--orange) 60%, var(--orange-light)); }
+.solved .gt-pulled { width: var(--truth); transition: width .9s .1s cubic-bezier(.3, 0, .2, 1); }
+.gt-needle { position: absolute; left: var(--truth); top: 0; bottom: 28px; width: 4px; margin-left: -2px; border-radius: 2px; opacity: 0; background: linear-gradient(transparent, var(--orange-light) 30%, #fff); box-shadow: 0 0 18px var(--orange); }
+.solved .gt-needle { opacity: 1; transition: opacity .25s .9s; }
+.gt-marks { position: absolute; inset: auto 0 0; height: 26px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.gt-mark { position: absolute; transform: translateX(-50%); white-space: nowrap; line-height: 26px; }
+.gt-mark::before { content: ''; position: absolute; left: 50%; bottom: 34px; width: 2px; height: calc(var(--tape) - 8px); background: rgba(255, 255, 255, .85); }
+.gt-mark.bare { color: transparent; }
+
+/* ---- lists */
+.gt-rows { margin: 0; padding: 0; list-style: none; columns: 3 300px; column-gap: 20px; }
+.gt-rows li { break-inside: avoid; display: flex; align-items: center; gap: 11px; min-height: 48px; margin-bottom: 6px; padding: 4px 14px; border-radius: 12px; background: linear-gradient(100deg, rgba(255, 255, 255, .15), rgba(255, 255, 255, .05)); }
+.gt-rows li.me { background: var(--lit); color: var(--dark); }
+.gt-rows .pt-avatar { width: 32px; height: 32px; }
+.gt-rows li.me .pt-avatar { padding: 3px; border-radius: 50%; background: var(--dark); }
+.gt-rows .place { width: 1.5em; }
+.gt-rows .name { flex: 1; line-height: 1.15; }
+.gt-rows .name > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gt-rows small { font-size: 15px; }
+.gt-rows .plus { flex: none; padding: 1px 9px; border-radius: 8px; background: var(--orange); color: var(--dark); font-weight: 600; }
+.gt-rows li.me .plus { background: var(--dark); color: #fff; }
+.gt-rows .main { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* A projector is read from across the room, and nobody can scroll it. */
+.gt-screen .gt-page { max-width: none; }
+.gt-screen .gt-rows { columns: 4 240px; font-size: 17px; }
+@media (min-width: 1700px) { .gt-screen .gt-page { zoom: 1.25; } }
+@media (min-width: 3000px) { .gt-screen .gt-page { zoom: 2.4; } }
+
+@media (max-width: 560px) {
+  .gt-number { flex-basis: 100%; }
+  .gt-number input, .gt-row button { height: 58px; min-height: 58px; }
+  .gt-row .primary { flex: 1; }
+  .gt-spot { min-height: 0; }
+  .gt-scale { --tape: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gt-pin, .gt-spot * { animation: none !important; }
+  .gt-pin, .gt-pulled, .gt-needle, .gt-strip { transition: none !important; }
+}
