@@ -39,9 +39,29 @@ test('the last choice before the clock stops counts', () => {
   t.game.onInput(2, { pick: t.wrong() });
   t.until('reveal');
   assert.deepEqual(t.state().scores, { 1: 100, 2: 0, 3: 0 });
-  assert.deepEqual(t.state().winners, [1]);
+  assert.deepEqual(t.state().gains, { 1: 100 });
   t.game.onInput(3, { pick: t.game.right });
   assert.deepEqual(t.state().scores, { 1: 100, 2: 0, 3: 0 });
+});
+
+test('a fast right answer earns more, measured at the last change', () => {
+  const t = quiz(5);
+  const { right } = t.game;
+  const wait = (seconds) => { for (let i = 0; i < seconds * 5; i++) t.game.step(); };
+  for (const id of [1, 2, 3]) t.game.onInput(id, { pick: right });
+  wait(15);
+  t.game.onInput(1, { pick: right }); // the same again: no change
+  t.game.onInput(2, { pick: t.wrong() });
+  t.game.onInput(2, { pick: right });
+  t.game.onInput(3, { pick: t.wrong() });
+  t.game.onInput(1, { pause: true });
+  wait(60);
+  t.game.onInput(1, { pause: false });
+  wait(15.2); // the clock shows 0, but answers on their way still count
+  t.game.onInput(4, { pick: right });
+  t.until('reveal');
+  assert.deepEqual(t.state().gains, { 1: 100, 2: 75, 4: 50 });
+  assert.deepEqual(t.state().scores, { 1: 100, 2: 75, 3: 0, 4: 50, 5: 0 });
 });
 
 test('nothing that others can read gives the answer or a pick away', () => {
@@ -53,7 +73,7 @@ test('nothing that others can read gives the answer or a pick away', () => {
   const open = [...t.all, ...t.single.filter((m) => m.id === 4 || m.id === 'screen-1')];
   assert.ok(open.length >= 5);
   for (const m of open) {
-    for (const key of ['right', 'counts', 'winners']) assert.equal(key in m, false, `${m.k} contains ${key}`);
+    for (const key of ['right', 'counts', 'gains']) assert.equal(key in m, false, `${m.k} contains ${key}`);
     assert.ok((m.pick ?? null) === null);
   }
   assert.deepEqual(t.all.at(-1), { k: 'answered', ids: [1, 2, 3] });
@@ -160,7 +180,7 @@ for (const rounds of [6, 10, 15]) {
     assert.equal(new Set(reveals.map((m) => m.q)).size, rounds);
     assert.equal(LADDERS[rounds].length, rounds);
     for (const { id, score } of t.standings) {
-      assert.equal(score, reveals.reduce((sum, m) => sum + (m.winners.includes(id) ? m.ladder[m.round] : 0), 0));
+      assert.equal(score, reveals.reduce((sum, m) => sum + (m.gains[id] ?? 0), 0));
     }
     assert.ok(t.standings.every((s, i, a) => !i || a[i - 1].score >= s.score));
   });

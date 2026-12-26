@@ -37,8 +37,9 @@
 .tq-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 24px; }
 .tq-about { flex: 1 1 260px; }
 .tq-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px 32px; }
-.tq-pause { display: flex; align-items: center; gap: 14px; font-weight: 600; color: #f8d2b0; }
-.tq-pause .tq-button { min-height: 44px; }
+.tq-pause { display: flex; margin-left: auto; align-items: center; gap: 14px; font-weight: 600; color: #f8d2b0; }
+.tq-pause .tq-button { min-height: 44px; flex: none; }
+.tq-pause span:empty { margin-right: -14px; } /* no gap for a note that is not there */
 .tq-ladder { margin: 12px 0 0; padding: 0; list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 .tq-ladder li { height: 28px; border-radius: 99px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.14); font-size: 14px; font-weight: 600; }
 .tq-ladder .done { background: #007aa5; }

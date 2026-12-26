@@ -1,5 +1,6 @@
 import { avatarNode } from '../../party/avatars.js';
 import { colorOf } from '../../palette.js';
+import { createSound } from './sound.js';
 
 // Loaded with this module, so the styles are there before the first question.
 const styles = document.createElement('link');
@@ -17,8 +18,8 @@ const PODIUM = [ // second, first, third
 ];
 
 export const view = {
-  about: 'Everyone answers the same question at the same time. You can change your answer until the clock stops. Each joker works once: 50:50 takes away two wrong answers, Ask the team shows what the others picked so far. The quiz goes on by itself, and the host can pause it at any time.',
-  scoring: 'Every right answer earns the points of its round. Later rounds are harder and worth more.',
+  about: 'Everyone answers the same question at the same time. You can change your answer until the clock stops, but then the time of the change counts. Each joker works once: 50:50 takes away two wrong answers, Ask the team shows what the others picked so far. The quiz goes on by itself, and the host can pause it at any time.',
+  scoring: 'The faster your right answer, the more points: all points of the round at the start, half of them in the last second. The time of your last change counts. Later rounds are harder and worth more.',
   options: [
     { key: 'rounds', label: 'Questions', values: [6, 10, 15] },
     { key: 'seconds', label: 'Seconds per question', values: [15, 30, 45] },
@@ -56,7 +57,10 @@ function createView({ root, me, room, send }) {
   const pauseButton = button('tq-button', '', () => send({ pause: !state.paused }));
   const pauseNote = el('span');
   pauseNote.setAttribute('role', 'status');
-  const pause = el('div', 'tq-pause', pauseNote, pauseButton);
+  const sound = createSound(stage);
+  const soundButton = button('tq-button', '', () => { sound.toggle(); tick(); });
+  sound.ignore(soundButton);
+  const pause = el('div', 'tq-pause', pauseNote, soundButton, pauseButton);
 
   function paintPause() {
     const isHost = me !== null && room.host === me;
@@ -71,10 +75,13 @@ function createView({ root, me, room, send }) {
     if (message.k === 'state') {
       const newRound = message.round !== state?.round;
       const samePhase = !newRound && message.phase === state.phase;
+      const before = state?.phase;
       state = message;
       ends = performance.now() + message.ms;
       if (newRound) own = { ...own, pick: null, hidden: [], team: null };
       paintPause();
+      if (before === 'question' && state.phase === 'reveal') sound.reveal(me === null || own.pick === null ? null : own.pick === state.right);
+      if (before === 'reveal' && state.phase === 'final') sound.fanfare();
       if (state.phase === 'board' || state.phase === 'final') {
         if (samePhase) return;
         drawBoard();
@@ -109,7 +116,7 @@ function createView({ root, me, room, send }) {
     verdict.setAttribute('role', 'status');
     const score = el('b');
     const ladder = el('ol', 'tq-ladder', ...state.ladder.map((points, i) => el('li', i < state.round ? 'done' : i === state.round ? 'now' : '', String(points))));
-    ladder.setAttribute('aria-label', 'Points per round');
+    ladder.setAttribute('aria-label', 'Most points per round');
     const answers = state.answers.map((text, n) => {
       const node = button('tq-answer', '', () => pick(n));
       node.innerHTML = CHECK; // a constant; the answer itself is added as text
@@ -166,7 +173,7 @@ function createView({ root, me, room, send }) {
     const active = people.filter((p) => p.online);
     now.hidden = me === null || state.paused || room.host !== me || !active.every((p) => state.answered.includes(p.id));
 
-    const inside = asking ? state.answered : state.winners;
+    const inside = asking ? state.answered : Object.keys(state.gains).map(Number);
     const count = people.filter((p) => inside.includes(p.id)).length;
     shown.crowdText.textContent = asking ? `${count} of ${people.length} have answered`
       : count === 0 ? 'Nobody had it right' : `${count} of ${people.length} had it right`;
@@ -184,7 +191,7 @@ function createView({ root, me, room, send }) {
     const answer = `The answer is ${state.answers[state.right]}.`;
     if (me === null) return answer;
     if (own.pick === null) return `Time is up. ${answer}`;
-    return own.pick === state.right ? `Right, ${state.ladder[state.round]} points for you.` : `Not this time. ${answer}`;
+    return own.pick === state.right ? `Right, ${state.gains[me]} points for you.` : `Not this time. ${answer}`;
   }
 
   function pick(n) {
@@ -195,9 +202,13 @@ function createView({ root, me, room, send }) {
   }
 
   function tick() {
+    if (!state) return;
+    const left = state.paused ? state.ms : Math.max(0, ends - performance.now());
+    sound.play(state.paused ? null : `${state.round} ${state.phase}`, left / 1000, state.phase === 'question' ? state.total : 0);
+    const label = sound.on ? 'Sound off' : 'Sound on';
+    if (soundButton.textContent !== label) soundButton.textContent = label;
     if (!shown) return;
     if (state.phase !== 'question') return shown.clock.set('Time', 0, false);
-    const left = state.paused ? state.ms : Math.max(0, ends - performance.now());
     const seconds = Math.ceil(left / 1000);
     shown.clock.set(String(seconds), Math.ceil((left / 1000 / state.total) * SEGMENTS), seconds <= HOT_SECONDS);
   }
@@ -216,7 +227,7 @@ function createView({ root, me, room, send }) {
     shown = null;
     const final = state.phase === 'final';
     const scoreOf = (p) => state.scores[p.id] ?? 0;
-    const rows = room.players.map((p) => ({ name: p.name, me: p.id === me, score: scoreOf(p), gain: state.winners.includes(p.id) ? state.ladder[state.round] : 0 }))
+    const rows = room.players.map((p) => ({ name: p.name, me: p.id === me, score: scoreOf(p), gain: state.gains[p.id] ?? 0 }))
       .sort((a, b) => b.score - a.score)
       .map((r, _, all) => ({ ...r, rank: 1 + all.filter((o) => o.score > r.score).length }));
     const best = rows.filter((r) => r.rank === 1);
@@ -225,7 +236,7 @@ function createView({ root, me, room, send }) {
     const title = !final ? `Standings after round ${state.round + 1}`
       : best.length > 3 ? `${best.length} players share the win` : best.length > 1 ? `${new Intl.ListFormat('en-GB').format(best.map((r) => r.name))} share the win`
         : mine?.rank === 1 ? 'You win the quiz' : `${best[0].name} wins the quiz`;
-    const sub = [mine && `You are in place ${mine.rank} of ${rows.length}.`, !final && `The next question is worth ${next} points.`].filter(Boolean).join(' ');
+    const sub = [mine && `You are in place ${mine.rank} of ${rows.length}.`, !final && `The next question is worth up to ${next} points.`].filter(Boolean).join(' ');
 
     const list = final ? rows.slice(3) : rows;
     const board = el('div', 'tq-board', el('div', 'tq-head', el('div', '', el('div', 'tq-title', el('h1', '', title)), el('p', '', sub)), pause));
@@ -254,6 +265,7 @@ function createView({ root, me, room, send }) {
     destroy() {
       clearInterval(timer);
       removeEventListener('keydown', onKey);
+      sound.stop();
     },
   };
 }
