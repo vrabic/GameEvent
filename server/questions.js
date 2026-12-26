@@ -4,6 +4,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { LEVELS, cleanQuestion, sharedBank } from '../src/games/team-quiz/questions.js';
+import { getJson } from './online.js';
 
 const MAX_BODY = 4096;
 const MAX_QUESTIONS = 3000;
@@ -13,7 +14,7 @@ const MAX_WRITES_PER_MINUTE = 60;
  * dir: where to keep the questions; without it they are gone after a restart.
  * key: whoever has it may hand in questions. Made up and kept in dir if missing.
  */
-export async function openQuestions({ dir = null, key, trivia = false, bank = sharedBank, fetch = globalThis.fetch } = {}) {
+export async function openQuestions({ dir = null, key, trivia = false, bank = sharedBank } = {}) {
   const file = dir && join(dir, 'questions.json');
   bank.own.clear();
   if (dir) {
@@ -45,7 +46,7 @@ export async function openQuestions({ dir = null, key, trivia = false, bank = sh
     save().catch((error) => console.error('Could not save the questions:', error.message));
   };
 
-  const stock = trivia ? stockTrivia(bank, fetch) : null;
+  const stock = trivia ? stockTrivia(bank) : null;
   bank.onLow = () => stock?.fill();
   stock?.fill();
 
@@ -152,15 +153,12 @@ const ENOUGH = 15; // a level is stocked up when it falls below this
 const BETWEEN_CALLS_MS = 5500; // the service allows one call every five seconds
 const AFTER_FAILURE_MS = 120_000;
 
-export function stockTrivia(bank, fetch, { pause = BETWEEN_CALLS_MS, retry = AFTER_FAILURE_MS } = {}) {
+export function stockTrivia(bank, load = getJson, { pause = BETWEEN_CALLS_MS, retry = AFTER_FAILURE_MS } = {}) {
   let token = null;
   let timer = null;
+  let trouble = null; // the last reason in the log, so that it is not repeated every time
 
-  async function call(path) {
-    const answer = await fetch(`${TRIVIA_URL}/${path}`, { signal: AbortSignal.timeout(10_000) });
-    if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
-    return answer.json();
-  }
+  const call = (path) => load(`${TRIVIA_URL}/${path}`);
 
   async function next() {
     const level = LEVELS.find((l) => bank.trivia[l].length < ENOUGH);
@@ -171,7 +169,9 @@ export function stockTrivia(bank, fetch, { pause = BETWEEN_CALLS_MS, retry = AFT
     }
     const { response_code: code, results = [] } = await call(`api.php?amount=50&type=multiple&encode=url3986&difficulty=${level}&token=${token}`);
     if (code === 3 || code === 4) { token = null; return pause; } // expired, or everything was asked
-    if (code !== 0) return retry;
+    if (code !== 0) throw new Error(`answer code ${code}`);
+    if (trouble) console.log('Open Trivia Database is available again.');
+    trouble = null;
     const known = new Set(bank.trivia[level].map((q) => q.q));
     for (const r of results) {
       const question = cleanQuestion(fromTrivia(r));
@@ -183,7 +183,9 @@ export function stockTrivia(bank, fetch, { pause = BETWEEN_CALLS_MS, retry = AFT
   const run = async () => {
     let wait;
     try { wait = await next(); } catch (error) {
-      console.error(`Open Trivia Database cannot be reached (${error.message}). Using other questions for now.`);
+      const reason = reasonFor(error);
+      if (reason !== trouble) console.error(`Open Trivia Database cannot be reached (${reason}). Using other questions for now.`);
+      trouble = reason;
       wait = retry;
     }
     if (timer === 'stopped') return;
@@ -195,6 +197,12 @@ export function stockTrivia(bank, fetch, { pause = BETWEEN_CALLS_MS, retry = AFT
     fill() { if (timer === null) { timer = 'running'; run(); } },
     stop() { clearTimeout(timer); timer = 'stopped'; },
   };
+}
+
+// With several addresses to try, the reasons are in a list and the message is empty.
+function reasonFor(error) {
+  const { code, syscall, message } = error.errors?.[0] ?? error;
+  return code && syscall ? `${code}, ${syscall}` : message;
 }
 
 function fromTrivia(r) {

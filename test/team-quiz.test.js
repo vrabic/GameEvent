@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { lookupWithBackup } from '../server/online.js';
 import { openQuestions, stockTrivia } from '../server/questions.js';
 import { startServer } from '../server/index.js';
 import { LADDERS, TeamQuiz } from '../src/games/team-quiz/game.js';
@@ -39,9 +40,29 @@ test('the last choice before the clock stops counts', () => {
   t.game.onInput(2, { pick: t.wrong() });
   t.until('reveal');
   assert.deepEqual(t.state().scores, { 1: 100, 2: 0, 3: 0 });
-  assert.deepEqual(t.state().winners, [1]);
+  assert.deepEqual(t.state().gains, { 1: 100 });
   t.game.onInput(3, { pick: t.game.right });
   assert.deepEqual(t.state().scores, { 1: 100, 2: 0, 3: 0 });
+});
+
+test('a fast right answer earns more, measured at the last change', () => {
+  const t = quiz(5);
+  const { right } = t.game;
+  const wait = (seconds) => { for (let i = 0; i < seconds * 5; i++) t.game.step(); };
+  for (const id of [1, 2, 3]) t.game.onInput(id, { pick: right });
+  wait(15);
+  t.game.onInput(1, { pick: right }); // the same again: no change
+  t.game.onInput(2, { pick: t.wrong() });
+  t.game.onInput(2, { pick: right });
+  t.game.onInput(3, { pick: t.wrong() });
+  t.game.onInput(1, { pause: true });
+  wait(60);
+  t.game.onInput(1, { pause: false });
+  wait(15.2); // the clock shows 0, but answers on their way still count
+  t.game.onInput(4, { pick: right });
+  t.until('reveal');
+  assert.deepEqual(t.state().gains, { 1: 100, 2: 75, 4: 50 });
+  assert.deepEqual(t.state().scores, { 1: 100, 2: 75, 3: 0, 4: 50, 5: 0 });
 });
 
 test('nothing that others can read gives the answer or a pick away', () => {
@@ -53,7 +74,7 @@ test('nothing that others can read gives the answer or a pick away', () => {
   const open = [...t.all, ...t.single.filter((m) => m.id === 4 || m.id === 'screen-1')];
   assert.ok(open.length >= 5);
   for (const m of open) {
-    for (const key of ['right', 'counts', 'winners']) assert.equal(key in m, false, `${m.k} contains ${key}`);
+    for (const key of ['right', 'counts', 'gains']) assert.equal(key in m, false, `${m.k} contains ${key}`);
     assert.ok((m.pick ?? null) === null);
   }
   assert.deepEqual(t.all.at(-1), { k: 'answered', ids: [1, 2, 3] });
@@ -160,7 +181,7 @@ for (const rounds of [6, 10, 15]) {
     assert.equal(new Set(reveals.map((m) => m.q)).size, rounds);
     assert.equal(LADDERS[rounds].length, rounds);
     for (const { id, score } of t.standings) {
-      assert.equal(score, reveals.reduce((sum, m) => sum + (m.winners.includes(id) ? m.ladder[m.round] : 0), 0));
+      assert.equal(score, reveals.reduce((sum, m) => sum + (m.gains[id] ?? 0), 0));
     }
     assert.ok(t.standings.every((s, i, a) => !i || a[i - 1].score >= s.score));
   });
@@ -233,13 +254,13 @@ test('trivia is fetched for every level, decoded, and a used-up token renewed', 
   let calls = 0;
   const fake = async (url) => {
     const { pathname, searchParams } = new URL(url);
-    if (pathname === '/api_token.php') return Response.json({ response_code: 0, token: `t${++tokens}` });
-    if (++calls === 2) return Response.json({ response_code: 4, results: [] });
+    if (pathname === '/api_token.php') return { response_code: 0, token: `t${++tokens}` };
+    if (++calls === 2) return { response_code: 4, results: [] };
     const level = searchParams.get('difficulty');
-    return Response.json({ response_code: 0, results: Array.from({ length: 50 }, (_, i) => ({
+    return { response_code: 0, results: Array.from({ length: 50 }, (_, i) => ({
       type: 'multiple', difficulty: level, category: encodeURIComponent('Entertainment: Video Games'), question: encodeURIComponent(`Who's "${level}" & ${i}?`),
       correct_answer: 'Caf%C3%A9', incorrect_answers: ['a', 'b', 'c'],
-    })) });
+    })) };
   };
   const stock = stockTrivia(bank, fake, { pause: 1, retry: 1 });
   stock.fill();
@@ -251,12 +272,27 @@ test('trivia is fetched for every level, decoded, and a used-up token renewed', 
 });
 
 test('without the trivia service the quiz still has questions', async (t) => {
-  t.mock.method(console, 'error', () => {});
+  const log = t.mock.method(console, 'error', () => {});
   const bank = new QuestionBank();
   let tries = 0;
-  const stock = stockTrivia(bank, async () => { tries++; throw new Error('offline'); }, { pause: 1, retry: 1 });
+  const offline = Object.assign(new Error('getaddrinfo EAI_AGAIN'), { code: 'EAI_AGAIN', syscall: 'getaddrinfo' });
+  const stock = stockTrivia(bank, async () => { tries++; throw offline; }, { pause: 1, retry: 1 });
   stock.fill();
   await settle(() => tries > 2);
   stock.stop();
   assert.equal(bank.draw(LEVELS).length, 3);
+  assert.equal(log.mock.callCount(), 1, 'the same reason is logged once');
+  assert.match(log.mock.calls[0].arguments[0], /EAI_AGAIN, getaddrinfo/);
+});
+
+test('a name server that does not answer is replaced by the backup', async () => {
+  const down = (host, options, done) => done(new Error('system'));
+  const up = (host, options, done) => done(null, '10.0.0.1', 4);
+  const backup = (host, done) => done(null, ['10.0.0.2']);
+  const noBackup = (host, done) => done(new Error('backup'));
+  const ask = (lookup, options) => new Promise((resolve) => { lookup('host', options, (...answer) => resolve(answer)); });
+  assert.deepEqual(await ask(lookupWithBackup(up, noBackup), {}), [null, '10.0.0.1', 4]);
+  assert.deepEqual(await ask(lookupWithBackup(down, backup), {}), [null, '10.0.0.2', 4]);
+  assert.deepEqual(await ask(lookupWithBackup(down, backup), { all: true }), [null, [{ address: '10.0.0.2', family: 4 }]]);
+  assert.equal((await ask(lookupWithBackup(down, noBackup), {}))[0].message, 'system');
 });

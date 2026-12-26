@@ -173,8 +173,10 @@ Beim Start holt der Server Fragen von opentdb.com, je Schwierigkeit höchstens 5
 So findest du heraus, warum das nicht klappt:
 
 1. Suche im Protokoll des Containers nach `Open Trivia Database cannot be reached`. In
-   der Klammer dahinter steht der Grund. Kopiere nur diese Zeile, denn weiter oben
-   steht der geheime Link für die Quizfragen.
+   der Klammer dahinter steht der Grund, zum Beispiel `EAI_AGAIN, getaddrinfo`. Derselbe
+   Grund steht nur einmal da, auch wenn der Server es alle zwei Minuten neu versucht.
+   Klappt es später doch, steht dort `Open Trivia Database is available again`. Kopiere
+   nur diese Zeilen, denn weiter oben steht der geheime Link für die Quizfragen.
 2. Teste als `root` im Projektordner die Verbindung aus dem Container:
 
    ```sh
@@ -185,8 +187,8 @@ So findest du heraus, warum das nicht klappt:
 | --- | --- |
 | `200` und `"response_code":0` | Die Verbindung geht. Starte den Container neu, wenn niemand spielt, und schau eine Minute später wieder ins Protokoll. |
 | `429` oder `"response_code":5` | Zu viele Anfragen. Der Dienst erlaubt eine alle fünf Sekunden. Warte kurz und teste erneut. |
-| `ENOTFOUND` oder `EAI_AGAIN` | Der Container kann keine Namen auflösen. Prüfe den DNS-Server der Synology unter **Systemsteuerung > Netzwerk** (Control Panel > Network). |
-| `ETIMEDOUT`, `ECONNREFUSED` oder `UND_ERR_CONNECT_TIMEOUT` | Etwas blockiert die Verbindung nach außen, etwa die Firewall der Synology, der Router oder ein Werbeblocker im Netz. |
+| `ENOTFOUND` oder `EAI_AGAIN` | Der Container kann keine Namen auflösen. Der Server fragt in dem Fall zusätzlich die öffentlichen Nameserver 1.1.1.1 und 9.9.9.9. Dieser Testbefehl tut das nicht, darum zählt, was im Protokoll steht. Steht der Fehler auch dort, sind beide Wege blockiert. Prüfe dann den DNS-Server der Synology unter **Systemsteuerung > Netzwerk** (Control Panel > Network). |
+| `EHOSTUNREACH`, `ENETUNREACH`, `ETIMEDOUT`, `ECONNREFUSED` oder `UND_ERR_CONNECT_TIMEOUT` | Etwas blockiert die Verbindung nach außen, etwa die Firewall der Synology, der Router oder ein Werbeblocker im Netz. |
 | Ein Zertifikatsfehler | Die Uhrzeit der Synology stimmt nicht, oder etwas im Netz öffnet die HTTPS-Verbindung. |
 
 Steht `TRIVIA: off` in der Compose-Datei, ist das Laden absichtlich abgeschaltet.
