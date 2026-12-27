@@ -1,7 +1,9 @@
 import { avatarNode } from '../../party/avatars.js';
 import { colorOf } from '../../palette.js';
+import { isMuted, setMuted } from '../comet-run/sound.js';
 import { CREW_ICONS, KIND_ICONS, icon } from './icons.js';
 import { ALARM, CREWS, EMPTY, LOOT, MAX_CHAT, MAX_HINT, MAX_MEANT, WIN_BONUS, planOf, problemWith } from './rules.js';
+import { createSound } from './sound.js';
 
 // Loaded with this module, so the styles are there before the first vault.
 const styles = document.createElement('link');
@@ -9,7 +11,7 @@ styles.rel = 'stylesheet';
 styles.href = new URL('./style.css', import.meta.url);
 document.head.append(styles);
 
-const HOT_MS = 5000;
+const HOT_MS = 10_000;
 const SUSPENSE_MS = 1100; // a box shakes before it opens
 const FACES_ON_BOX = 4;
 const KIND_NAMES = ['coins', 'gems', 'empty', 'alarm'];
@@ -50,6 +52,7 @@ function createView({ root, me, room, send }) {
   let ends = 0; // when the phase is over, on this device's clock
   let opensAt = 0; // when the box that is being opened shows what is in it
   let suspense;
+  const sound = createSound();
   const draft = new Set(); // the boxes a planner means with the next hint
   let refused = '';
 
@@ -73,6 +76,7 @@ function createView({ root, me, room, send }) {
   const status = el('div', 'hi-status', title, subtitle);
   status.setAttribute('role', 'status');
   const pauseButton = button('', 'Pause', () => send({ pause: !state.paused }));
+  const soundButton = button('hi-sound', '', () => { sound.unlock(); setMuted(!isMuted()); paint(); });
   const nextButton = button('', 'Go on', () => send({ next: true }));
   const doneButton = button('primary', '', () => send({ done: !own.done.includes(me) }));
   const passButton = button('', 'Let someone else plan', () => send({ plan: false }));
@@ -100,7 +104,7 @@ function createView({ root, me, room, send }) {
   // On a phone the chat is further down, so its newest line also shows up here.
   const latest = button('hi-latest', '', () => chat.scrollIntoView({ block: 'center' }));
   latest.hidden = true;
-  const desk = el('section', 'hi-desk', el('div', 'hi-top', clock, status, el('div', 'hi-buttons', takeButton, passButton, doneButton, nextButton), pauseButton), hints, hintForm, latest);
+  const desk = el('section', 'hi-desk', el('div', 'hi-top', clock, status, el('div', 'hi-buttons', takeButton, passButton, doneButton, nextButton), el('div', 'hi-tools', pauseButton, soundButton)), hints, hintForm, latest);
 
   const board = el('div', 'hi-board');
   const boxes = Array.from({ length: 24 }, (_, i) => createBox(i));
@@ -166,6 +170,7 @@ function createView({ root, me, room, send }) {
   // ---- what people do
 
   function onBox(i) {
+    sound.unlock();
     if (!state || state.paused || state.boxes[i].open || state.phase === 'over' || state.phase === 'intro') return;
     if (knows()) {
       if (!isPlanner() || !plan || plan.kinds[i] !== own.crew) return;
@@ -181,6 +186,7 @@ function createView({ root, me, room, send }) {
       own.picks[me] = mine().includes(i) ? mine().filter((b) => b !== i) : [...mine(), i].slice(-own.limit);
       send({ pick: i });
     }
+    sound.tap();
     paint();
   }
 
@@ -194,12 +200,14 @@ function createView({ root, me, room, send }) {
         page.scrollTop = 0;
       }
       const isNewBox = message.opening && message.opening.box !== state?.opening?.box;
+      if (state && message.phase !== state.phase) playChange(state.phase, message);
       state = message;
       ends = performance.now() + message.ms;
       if (isNewBox) {
         opensAt = performance.now() + SUSPENSE_MS;
         clearTimeout(suspense);
-        suspense = setTimeout(paint, SUSPENSE_MS + 10);
+        suspense = setTimeout(() => { sound.opened(findOf(message.opening)); paint(); }, SUSPENSE_MS + 10);
+        sound.suspense(SUSPENSE_MS / 1000);
       }
       for (const i of draft) if (state.boxes[i].open) draft.delete(i);
     } else if (message.k === 'crew') own = message;
@@ -209,6 +217,14 @@ function createView({ root, me, room, send }) {
     } else if (message.k === 'chat') addLines(message);
     else if (message.k === 'note') refused = message.note;
     paint();
+  }
+
+  const findOf = ({ crew, kind }) => (kind === crew ? 'loot' : kind === ALARM ? 'alarm' : kind === EMPTY ? 'empty' : 'theirs');
+
+  function playChange(before, { phase, result }) {
+    if (phase === 'guess') sound.hint();
+    if (before === 'guess') sound.timeUp();
+    if (phase === 'over' && result.winners.length) sound.win();
   }
 
   function clearDraft() {
@@ -280,6 +296,8 @@ function createView({ root, me, room, send }) {
     const [head, text] = paused ? ['Paused', isHost ? 'Everybody waits for you.' : `${nameOf(room.host)} continues the game.`] : describe();
     setText(title, head);
     setText(subtitle, text);
+    replaceIfChanged(soundButton, String(isMuted()), () => [icon(isMuted() ? 'muted' : 'sound')]);
+    soundButton.setAttribute('aria-label', isMuted() ? 'Sound on' : 'Sound off');
     pauseButton.hidden = !isHost;
     setText(pauseButton, paused ? 'Continue' : 'Pause');
     nextButton.hidden = !isHost || paused || (phase !== 'intro' && phase !== 'over');
@@ -429,7 +447,11 @@ function createView({ root, me, room, send }) {
     else replaceIfChanged(clock, String(state.opening?.crew), () => (state.opening ? [icon(CREW_ICONS[state.opening.crew])] : []));
     if (timed) delete clock.dataset.key;
     clock.style.setProperty('--left', timed ? (left / state.total).toFixed(3) : '1');
-    clock.classList.toggle('hot', left <= HOT_MS && (state.phase === 'hint' || state.phase === 'guess'));
+    // Once both hints are in, the rest of the time is only a short breath.
+    const working = state.phase === 'guess' || (state.phase === 'hint' && !state.crews.every((crew) => crew.ready));
+    page.classList.toggle('hot', working && !state.paused && left <= HOT_MS);
+    if (state.paused || !(working || state.phase === 'intro')) sound.rest();
+    else sound.run(`${state.vault} ${state.round} ${state.phase}`, left, state.total, working);
   }
   const timer = setInterval(tick, 200);
 
@@ -442,6 +464,7 @@ function createView({ root, me, room, send }) {
     destroy() {
       clearInterval(timer);
       clearTimeout(suspense);
+      sound.close();
     },
   };
 }
