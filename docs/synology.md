@@ -66,9 +66,10 @@ Lege einen Raum an. Erscheint die Lobby mit einem Raumcode, funktioniert alles.
 
 ## 4. Link für die Quizfragen
 
-Öffne **Container Manager > Projekt > gameevent > Protokoll**. Beim Start steht dort
-ein Link mit `/questions.html#` und einem Schlüssel. Wer ihn hat, kann Fragen
-eintragen. Schick ihn also nur an die Leute, die mitspielen.
+Öffne **Container Manager > Container**, dann den Container des Projekts `gameevent`
+und dort den Reiter **Protokoll**. Unter **Projekt** gibt es diesen Reiter nicht. Ganz
+am Anfang steht ein Link mit `/questions.html#` und einem Schlüssel. Wer ihn hat, kann
+Fragen eintragen. Schick ihn also nur an die Leute, die mitspielen.
 
 Steht im Protokoll `Open Trivia Database cannot be reached`, kommt die Synology
 nicht zu opentdb.com. Das Quiz nimmt dann eigene und eingebaute Fragen, und von den
@@ -98,7 +99,7 @@ In Klammern stehen die Namen bei einem englischen DSM.
    cd /volume1/docker/gameevent
    docker compose pull --quiet
    docker compose up -d
-   docker image prune -f --filter "label=org.opencontainers.image.source=https://github.com/vrabic/gameevent"
+   docker image prune -f --filter "label=org.opencontainers.image.source=https://github.com/vrabic/GameEvent"
    ```
 
    Die letzte Zeile räumt nur alte Images dieses Portals weg, keine anderen.
@@ -171,7 +172,7 @@ brauchst: Ob es Volumes mitlöscht, ist nicht geprüft.
 Beim Start holt der Server Fragen von opentdb.com, je Schwierigkeit höchstens 50.
 So findest du heraus, warum das nicht klappt:
 
-1. Suche im Protokoll des Projekts nach `Open Trivia Database cannot be reached`. In
+1. Suche im Protokoll des Containers nach `Open Trivia Database cannot be reached`. In
    der Klammer dahinter steht der Grund, zum Beispiel `EAI_AGAIN, getaddrinfo`. Derselbe
    Grund steht nur einmal da, auch wenn der Server es alle zwei Minuten neu versucht.
    Klappt es später doch, steht dort `Open Trivia Database is available again`. Kopiere
