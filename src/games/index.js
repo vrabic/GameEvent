@@ -19,6 +19,7 @@ import { HintHeist } from './hint-heist/game.js';
 import { GirderGallop } from './girder-gallop/game.js';
 import { AtlasAstray } from './atlas-astray/game.js';
 import { CrowdCover } from './crowd-cover/game.js';
+import { GiveOrTake } from './give-or-take/game.js';
 
 // Every game the portal offers, one line each, in the order shown to the host.
 // What a game has to provide is described in docs/adding-a-game.md.
@@ -44,4 +45,5 @@ export const games = new Map([
   GirderGallop,
   AtlasAstray,
   CrowdCover,
+  GiveOrTake,
 ].map((game) => [game.id, game]));
