@@ -30,6 +30,12 @@ the whole link when it starts; only people who have it can add questions.
 | `PUBLIC_URL` | address people open, for the links in the log | `http://localhost:PORT` |
 | `TRIVIA` | `off` to never contact the Open Trivia Database | on |
 
+## Map data
+
+The map of Atlas Astray is made from [Natural Earth](https://www.naturalearthdata.com)
+(public domain) and part of this repository, so playing needs no map service.
+`node scripts/build-atlas-map.js` makes it anew.
+
 ## Hosting
 
 Every change on `main` that passes the tests is published as the container image
