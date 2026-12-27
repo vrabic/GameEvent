@@ -14,6 +14,7 @@ import { TugTempo } from './tug-tempo/game.js';
 import { TopHeavy } from './top-heavy/game.js';
 import { FlusterFive } from './fluster-five/game.js';
 import { HullTruth } from './hull-truth/game.js';
+import { HintHeist } from './hint-heist/game.js';
 import { GirderGallop } from './girder-gallop/game.js';
 import { AtlasAstray } from './atlas-astray/game.js';
 import { CrowdCover } from './crowd-cover/game.js';
@@ -37,6 +38,7 @@ export const games = new Map([
   TopHeavy,
   FlusterFive,
   HullTruth,
+  HintHeist,
   GirderGallop,
   AtlasAstray,
   CrowdCover,
