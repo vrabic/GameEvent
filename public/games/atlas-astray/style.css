@@ -30,6 +30,11 @@
 .aa-compass .needle { inset: 15% 45%; border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: linear-gradient(var(--orange) 50%, var(--holo-light) 0); opacity: .38; transform: rotate(calc(var(--left) * 1turn)); }
 .aa-compass b { position: absolute; inset: 0; display: grid; place-items: center; transform: translateZ(14px); font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 2px 8px #000; }
 .aa-compass.hot .ring { background: conic-gradient(var(--alarm) calc(var(--left) * 1turn), #2b3a44 0); }
+/* The last ten seconds: the edge of the map glows and the number beats. */
+.aa-pins::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 90px 12px var(--alarm); transition: opacity .3s; }
+.aa-tense .aa-pins::after { opacity: calc(var(--tension) * .75); }
+.aa-tense .aa-compass { animation: aa-beat 1s ease-out infinite; }
+@keyframes aa-beat { 0% { transform: scale(calc(1 + .16 * var(--tension))); } 35%, 100% { transform: none; } }
 @keyframes aa-sway { from { transform: rotateX(16deg) rotateY(-18deg); } to { transform: rotateX(10deg) rotateY(18deg); } }
 
 /* ---- locking in */
@@ -105,5 +110,5 @@
 @media (min-width: 1700px) { .aa-watch { --pin: 46px; } .aa-watch .aa-ask, .aa-watch .aa-foot, .aa-watch .aa-result { zoom: 1.35; } }
 @media (min-width: 3000px) { .aa-watch { --pin: 84px; } .aa-watch .aa-ask, .aa-watch .aa-foot, .aa-watch .aa-result { zoom: 2.6; } .aa-watch .tag { font-size: 30px; } }
 @media (prefers-reduced-motion: reduce) {
-  .aa-compass > div, .aa-pin.fall > div, .aa-result, .aa-answer .ripple { animation: none; }
+  .aa-compass > div, .aa-tense .aa-compass, .aa-pin.fall > div, .aa-result, .aa-answer .ripple { animation: none; }
 }

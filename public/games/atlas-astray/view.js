@@ -10,7 +10,10 @@ styles.rel = 'stylesheet';
 styles.href = new URL('./style.css', import.meta.url);
 document.head.append(styles);
 
+const COUNTDOWN_MS = 10_000;
 const HOT_MS = 5000;
+const QUARTER_MS = 250; // the countdown sounds in quarters of a second
+const AHEAD_MS = 120; // and is handed to the audio clock this early, so it runs evenly
 const SEND_LAST_MS = 600; // a pin that is still being dragged counts where it is then
 const KEY_STEP = 12; // pixels per press of an arrow key
 // The reveal, in milliseconds from its start.
@@ -56,7 +59,7 @@ function createView({ root, me, room, send }) {
   let own = { pin: null, locked: false };
   let unsent = false;
   let keyTimer = 0;
-  let ticked = 0;
+  let nextQuarter = Infinity;
   let stageOf = null; // how far the reveal has got on this screen
   const pins = new Map(); // player id or 'answer' => { node, place }
 
@@ -234,6 +237,7 @@ function createView({ root, me, room, send }) {
   function enterPhase(first) {
     result.hidden = true;
     stageOf = null;
+    stage.classList.remove('aa-tense');
     if (state.phase === 'guess') {
       title.textContent = state.name;
       kind.textContent = state.kind;
@@ -243,12 +247,13 @@ function createView({ root, me, room, send }) {
     }
     paint();
     if (state.phase === 'guess') {
-      ticked = 0;
+      nextQuarter = Infinity;
       measure();
       map.open(state.map, !first);
       sound.ask();
     } else if (state.phase === 'reveal') {
       clearPins();
+      if (state.total - state.ms < 1000) sound.timeUp(); // not after a reload in the middle
       stageOf = { shown: 0, answer: false, closeUp: false, opened: state.total - state.ms > CLOSE_UP_AT };
       measure();
       map.fit([answerPlace(), ...state.guesses.map((g) => g.pin)]);
@@ -375,13 +380,20 @@ function createView({ root, me, room, send }) {
     if (state.phase !== 'guess') return;
     const seconds = Math.ceil(left / 1000);
     time.textContent = String(seconds);
+    stage.style.setProperty('--tension', Math.max(0, 1 - left / COUNTDOWN_MS).toFixed(2));
     compass.style.setProperty('--left', (left / state.total).toFixed(3));
     compass.classList.toggle('hot', left <= HOT_MS);
-    if (left <= HOT_MS && left > 0 && seconds !== ticked && !state.paused) {
-      ticked = seconds;
-      sound.tick();
-    }
+    const tense = left <= COUNTDOWN_MS && left > 0 && !state.paused;
+    stage.classList.toggle('aa-tense', tense);
+    if (!state.paused) playCountdown(left);
     if (unsent && left < SEND_LAST_MS && canAim()) sendPin();
+  }
+  function playCountdown(left) {
+    let n = Math.min(nextQuarter, COUNTDOWN_MS / QUARTER_MS, Math.floor(left / QUARTER_MS));
+    for (; n > 0 && left - n * QUARTER_MS < AHEAD_MS; n--) {
+      sound.countdown(n, COUNTDOWN_MS / QUARTER_MS, (left - n * QUARTER_MS) / 1000);
+      nextQuarter = n - 1;
+    }
   }
   const timer = setInterval(tick, 50);
 
