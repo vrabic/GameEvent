@@ -26,6 +26,8 @@
 .gt-track { container-type: inline-size; }
 .gt-strip::after { content: ''; position: absolute; right: -5px; top: -3px; bottom: -11px; width: 7px; border-radius: 2px; background: linear-gradient(#fff, #c5cacb 40%, #454c56); }
 .gt-clock.hot .gt-strip { background: linear-gradient(rgba(255, 255, 255, .35), transparent 45%), var(--alarm); }
+.gt-clock.hot .gt-case { animation: gt-beat 1s infinite; }
+@keyframes gt-beat { 0%, 45%, 100% { transform: none; } 12% { transform: scale(1.09); } 30% { transform: scale(1.04); } }
 .gt-clock.hot b { color: #ffd9d0; }
 
 /* ---- the estimate */
@@ -111,6 +113,6 @@
   .gt-scale { --tape: 38px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gt-pin, .gt-spot * { animation: none !important; }
+  .gt-pin, .gt-spot *, .gt-case { animation: none !important; }
   .gt-pin, .gt-pulled, .gt-needle, .gt-strip { transition: none !important; }
 }

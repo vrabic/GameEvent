@@ -1,8 +1,8 @@
 import { avatarNode } from '../../party/avatars.js';
 import { colorOf } from '../../palette.js';
-import { createSound } from '../team-quiz/sound.js';
 import { format, inWords, parse } from './number.js';
 import { createScale } from './scale.js';
+import { createSound } from './sound.js';
 
 // Loaded with this module, so the styles are there before the first question.
 const styles = document.createElement('link');
@@ -272,7 +272,7 @@ function createView({ root, me, room, send }) {
     const left = state.paused ? state.ms : Math.max(0, ends - performance.now());
     const guessing = state.phase === 'guess';
     if (guessing) clock.set(left, state.total);
-    sound.play(state.paused ? null : `${state.round} ${guessing ? 'guess' : 'rest'}`, left / 1000, guessing ? state.total / 1000 : 0);
+    sound.play(state.paused ? null : state.phase, left / 1000, { round: state.round, total: guessing ? state.total / 1000 : 0 });
     const label = sound.on ? 'Sound off' : 'Sound on';
     if (soundButton.textContent !== label) soundButton.textContent = label;
     if (draft && !state.paused && !draftSent && left < SEND_DRAFT_MS) {
