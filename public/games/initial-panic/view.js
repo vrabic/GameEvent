@@ -2,6 +2,7 @@ import { avatarNode } from '../../party/avatars.js';
 import { colorOf } from '../../palette.js';
 import { createFlap } from './flap.js';
 import { MAX_LENGTH, fits, tidy } from './letters.js';
+import { createSound } from './sound.js';
 
 // Loaded with this module, so the styles are there before the first letter.
 const styles = document.createElement('link');
@@ -43,7 +44,8 @@ function button(className, text, onClick) {
 // me is null on a big screen, which shows everything but takes no input.
 function createView({ root, me, room, send }) {
   const stage = el('div', me === null ? 'ip ip-screen' : 'ip');
-  root.replaceChildren(stage);
+  const glow = el('div', 'ip-glow');
+  root.replaceChildren(stage, glow);
 
   let state = null; // the last full state from the server
   let own = { answers: [], no: [] };
@@ -66,7 +68,10 @@ function createView({ root, me, room, send }) {
   pauseNote.setAttribute('role', 'status');
   const pauseButton = button('', '', () => send({ pause: !state.paused }));
   const nextButton = button('', 'Continue', () => send({ next: true }));
-  const line = el('div', 'ip-line', status, el('div', 'ip-pause', pauseNote, nextButton, pauseButton));
+  const sound = createSound(stage);
+  const soundButton = button('', '', () => { sound.toggle(); tick(); });
+  sound.ignore(soundButton);
+  const line = el('div', 'ip-line', status, el('div', 'ip-pause', pauseNote, nextButton, soundButton, pauseButton));
   const body = el('div', 'ip-body');
   stage.append(head, el('div', 'ip-page', line, body));
 
@@ -85,6 +90,7 @@ function createView({ root, me, room, send }) {
   function onMessage(message) {
     if (message.k === 'state') {
       const newRound = message.round !== state?.round;
+      const before = state;
       const newPage = newRound || message.phase !== state.phase || message.category !== state.category;
       state = message;
       ends = performance.now() + message.ms;
@@ -96,13 +102,32 @@ function createView({ root, me, room, send }) {
         if (state.phase === 'judge') own.no = [];
         paint = pages[state.phase]();
       }
+      if (before) sing(before, newPage);
     } else if (message.k === 'filled') state.filled = message.filled;
-    else if (message.k === 'votes') Object.assign(state, message, { k: 'state' });
+    else if (message.k === 'votes') {
+      const outs = countOut();
+      Object.assign(state, message, { k: 'state' });
+      if (countOut() > outs) sound.struck();
+    }
     else if (message.k === 'own') {
       own = message;
       form?.restore();
     }
     update();
+  }
+
+  const countOut = () => state.list.filter((_, i) => state.no[i] >= state.need[i]).length;
+
+  // What a change of the state sounds like. Not called after a reload.
+  function sing(before, newPage) {
+    if (state.phase === 'write' && before.phase === 'write' && before.stopped === null && state.stopped !== null) sound.alarm();
+    if (!newPage) return;
+    if (before.phase === 'write') sound.timeUp();
+    if (state.phase === 'board') sound.fanfare();
+    if (state.phase !== 'score') return;
+    const mine = state.list.findIndex((entry) => entry.by.includes(me));
+    if (me === null || state.worth[mine] > 0) sound.scored();
+    else sound.nothing();
   }
 
   function update() {
@@ -133,7 +158,7 @@ function createView({ root, me, room, send }) {
 
     write() {
       land();
-      say(`Everything with ${state.letter}`, me === null ? 'Everyone is writing.' : 'Any language counts. Stop the round when you have everything.');
+      say(`Everything with ${state.letter}`, me === null ? 'Everyone is writing.' : 'Any language counts. Call stop when you are done.');
       const people = el('div', 'ip-crowd');
       const count = el('p');
       const paintPeople = () => {
@@ -188,6 +213,7 @@ function createView({ root, me, room, send }) {
   function createForm() {
     const { round, categories } = state;
     const pending = new Map(); // field => timer
+    const heard = new Set(); // fields that made their sound
     const sendNow = (i) => {
       clearTimeout(pending.get(i));
       if (pending.delete(i)) send({ round, i, text: fields[i].input.value });
@@ -209,7 +235,13 @@ function createView({ root, me, room, send }) {
         pending.set(i, setTimeout(() => sendNow(i), TYPING_MS));
         paintForm();
       });
-      input.addEventListener('blur', () => { sendNow(i); paintForm(); });
+      input.addEventListener('blur', () => {
+        sendNow(i);
+        if (!form) return; // the time is up
+        paintForm();
+        if (isGood(i) && !heard.has(i)) sound.good();
+        if (isGood(i)) heard.add(i);
+      });
       return { input, note, extra: extra ?? '', node: el('div', 'ip-field', name, input, note) };
     });
     const stop = button('primary', 'Stop, I have everything', () => {
@@ -326,10 +358,14 @@ function createView({ root, me, room, send }) {
     const begin = performance.now();
     const turn = () => {
       const passed = performance.now() - begin;
-      if (passed >= ROLL_MS) return land();
+      if (passed >= ROLL_MS) {
+        sound.letter();
+        return land();
+      }
       let next = letter.text;
       while (next === letter.text || next === goal) next = String.fromCharCode(65 + Math.floor(Math.random() * 26));
       letter.set(next, 90);
+      sound.flap(passed / ROLL_MS);
       rolling = setTimeout(turn, 90 + 170 * (passed / ROLL_MS) ** 3);
     };
     turn();
@@ -345,9 +381,16 @@ function createView({ root, me, room, send }) {
   function tick() {
     if (!state) return;
     const left = state.paused ? state.ms : Math.max(0, ends - performance.now());
+    const mode = { write: state.stopped === null || state.stopped === undefined ? 'write' : 'stop', judge: 'judge', score: 'calm', board: 'calm' }[state.phase];
+    sound.play(state.paused || !mode ? null : [state.round, state.phase, state.category, mode].join(' '), mode, left / 1000, state.total / 1000);
+    const label = sound.on ? 'Sound off' : 'Sound on';
+    if (soundButton.textContent !== label) soundButton.textContent = label;
     const timed = state.phase === 'write' || state.phase === 'judge';
     clock.classList.toggle('off', !timed);
-    head.classList.toggle('hot', state.phase === 'write' && left <= HOT_MS);
+    const hot = state.phase === 'write' && left <= HOT_MS;
+    head.classList.toggle('hot', hot);
+    glow.classList.toggle('on', hot && !state.paused);
+    glow.style.setProperty('--tension', hot ? (1 - left / HOT_MS).toFixed(2) : 0);
     bar.style.setProperty('--left', timed ? Math.min(1, left / state.total).toFixed(3) : 0);
     const text = String(Math.ceil(left / 1000)).padStart(3, ' ');
     digits.forEach((digit, i) => {
@@ -367,6 +410,7 @@ function createView({ root, me, room, send }) {
     },
     destroy() {
       clearInterval(timer);
+      sound.stop();
       clearTimeout(rolling);
       form?.cancel();
     },

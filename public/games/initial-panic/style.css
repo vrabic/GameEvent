@@ -33,6 +33,13 @@
 .hot .ip-digit { color: var(--alarm); }
 .hot .ip-bar::after { background: var(--alarm); }
 
+/* The last ten seconds: the edge glows, stronger every second, with the heartbeat. */
+.ip-glow { position: absolute; z-index: 3; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 clamp(40px, 9vw, 130px) rgba(255, 106, 77, .9); transition: opacity .3s; }
+.ip-glow.on { opacity: calc(.25 + .6 * var(--tension)); animation: ip-beat 1s ease-out infinite; }
+.hot .ip-clock { animation: ip-throb 1s ease-out infinite; }
+@keyframes ip-beat { from { filter: brightness(1.5); } 60% { filter: opacity(.55); } }
+@keyframes ip-throb { from { transform: scale(1.16); } 50% { transform: none; } }
+
 /* ---- the categories of the round */
 .ip-topics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; margin: auto 0; padding: 0; list-style: none; perspective: 900px; }
 .ip-topics li { padding: clamp(14px, 3vh, 34px) 24px; border: var(--glass-line); border-radius: 18px; background: var(--glass); box-shadow: var(--glass-depth); font-size: clamp(20px, 2.4vw, 32px); font-weight: 600; animation: ip-turn .5s calc(var(--n, 0) * .12s + .2s) both; }
@@ -130,4 +137,4 @@
 }
 /* With the keyboard open, the fields need the room. */
 @media (max-height: 480px) { .ip-title p { display: none; } .ip-letter { --h: 56px; } }
-@media (prefers-reduced-motion: reduce) { .ip-topics li, .ip-points { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ip-topics li, .ip-points, .ip-glow.on, .hot .ip-clock { animation: none; } }
